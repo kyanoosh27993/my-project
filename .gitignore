@@ -18,3 +18,5 @@ Sn.txt
 /core.*
 *.dmp
 crates/gui/android/out/
+*.deb
+target/
