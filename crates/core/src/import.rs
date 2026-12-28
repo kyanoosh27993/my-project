@@ -24,6 +24,9 @@ pub enum ImportError {
     Unsupported(String),
     #[error("داده قابل بازیابی یافت نشد")]
     NoData,
+    /// خطاهای راهنمای PDF (مصوبه D23) — پیام فارسی کامل بدون پیشوند اضافه
+    #[error("{0}")]
+    Pdf(String),
 }
 
 impl From<std::io::Error> for ImportError {
@@ -147,6 +150,21 @@ fn header_match(header: &str, syns: &[&str]) -> bool {
     })
 }
 
+/// شمار سلول‌های منطبق با کلیدواژه‌های مالی — تشخیص خط سرستون (مشترک با استخراج PDF)
+pub(crate) fn header_line_hits(cells: &[String]) -> usize {
+    const ALL: [&[&str]; 10] = [
+        SYN_DATE, SYN_DESC, SYN_DEPOSIT, SYN_WITHDRAWAL, SYN_AMOUNT, SYN_DIRECTION, SYN_REF,
+        SYN_DOC, SYN_BALANCE, SYN_ACCOUNT,
+    ];
+    cells
+        .iter()
+        .filter(|c| {
+            let c = c.trim();
+            !c.is_empty() && c.chars().count() <= 40 && ALL.iter().any(|syns| header_match(c, syns))
+        })
+        .count()
+}
+
 // ---------- خواندن خام ----------
 
 use calamine::{Data, Reader};
@@ -185,6 +203,20 @@ fn read_raw_from_bytes(bytes: &[u8], filename: &str) -> Result<(RawTable, Option
         .map(|e| e.to_lowercase())
         .unwrap_or_default();
     match ext.as_str() {
+        "pdf" => {
+            // استخراج جدول از PDF (مصوبات D13/D14) — همان قرارداد RawTable CSV/Excel
+            let ex = crate::pdf::extract::extract_tables(bytes).map_err(|e| ImportError::Pdf(e.to_string()))?;
+            let t = crate::pdf::extract::best_table(&ex).ok_or(ImportError::NoData)?;
+            let mut rows = Vec::new();
+            if let Some(h) = &t.header {
+                rows.push(h.clone());
+            }
+            rows.extend(t.rows.iter().cloned());
+            if rows.is_empty() {
+                return Err(ImportError::NoData);
+            }
+            Ok((RawTable { rows }, None, None, ex.evidence))
+        }
         "xlsx" | "xls" | "xlsm" | "xlsb" | "ods" => {
             let mut wb = calamine::open_workbook_auto_from_rs(std::io::Cursor::new(bytes))
                 .map_err(|e| ImportError::Unsupported(format!("باز کردن Excel: {e}")))?;
@@ -748,6 +780,24 @@ pub fn import_bank_bytes(bytes: &[u8], filename: &str) -> Result<ParsedBank, Imp
             balance,
             warnings: row_warnings,
         });
+    }
+    // راستی‌آزمایی مانده (مصوبه D21 — الگوی DocuClipper/Documentric):
+    // مانده ردیف قبل + واریز − برداشت باید با مانده این ردیف برابر باشد.
+    if mapping.balance.is_some() {
+        for w in txns.windows(2) {
+            if let (Some(prev), Some(cur)) = (w[0].balance, w[1].balance) {
+                let expected = prev + w[1].deposit - w[1].withdrawal;
+                if expected != cur {
+                    warnings.push(format!(
+                        "کنترل مانده ردیف {}: محاسبه {} ولی اعلام‌شده {} (اختلاف {} ریال) — احتمال خطای استخراج یا ثبت",
+                        crate::persian::to_persian_digits(&(w[1].id + 1).to_string()),
+                        crate::persian::format_number(expected, true),
+                        crate::persian::format_number(cur, true),
+                        crate::persian::format_number((expected - cur).abs(), true),
+                    ));
+                }
+            }
+        }
     }
     if txns.is_empty() {
         return Err(ImportError::NoData);

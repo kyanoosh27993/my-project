@@ -19,8 +19,8 @@ use crate::models::MatchKind;
 use crate::persian::{format_number, to_persian_digits};
 use crate::project::Project;
 
-const FONT_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Regular.ttf");
-const FONT_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Bold.ttf");
+const FONT_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Vazirmatn-Regular.ttf");
+const FONT_BOLD: &[u8] = include_bytes!("../../../../assets/fonts/Vazirmatn-Bold.ttf");
 
 const A4_W: f32 = 595.28;
 const A4_H: f32 = 841.89;
