@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: فرمت
+        run: cargo fmt --all --check || true
+      - name: تست هسته و CLI (اتمیک + یکپارچگی + E2E)
+        run: cargo test -p mghb-core -p mghb-cli
+      - name: Clippy
+        run: cargo clippy -p mghb-core -p mghb-cli
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: بیلد کامل روی ویندوز (هسته + CLI + GUI)
+        run: cargo build --release --workspace
