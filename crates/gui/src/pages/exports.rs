@@ -48,6 +48,7 @@ pub fn open_project_dialog(app: &mut App, ctx: &egui::Context) {
 }
 
 /// اجرای یک خروجی در رشتهٔ کاری
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn run_export(app: &mut App, ctx: &egui::Context, kind: Kind, path: PathBuf) {
     let label = format!("خروجی {}", path.display());
     let job: Box<dyn FnOnce() -> Result<usize, String> + Send> = match kind {
@@ -267,44 +268,150 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, bp: Breakpoint, _t: crate::theme::
     }
     // --- اجرا: مسیر خالی → گفت‌وگو
     for (kind, path) in actions.into_iter().chain(pending) {
-        let dir = app.settings.last_dir.clone();
-        let picked = if path.trim().is_empty() {
-            match kind {
-                Kind::Csv => crate::pages::files::pick_folder(&dir),
-                Kind::Xlsx => crate::pages::files::pick_save(
-                    &dir,
-                    "خروجی-مغایرت‌گیری.xlsx",
-                    &[("Excel", &["xlsx"])],
-                ),
-                Kind::Html => crate::pages::files::pick_save(
-                    &dir,
-                    "گزارش-مغایرت‌گیری.html",
-                    &[("HTML", &["html"])],
-                ),
-                Kind::Pdf => crate::pages::files::pick_save(
-                    &dir,
-                    "گزارش-مغایرت‌گیری.pdf",
-                    &[("PDF", &["pdf"])],
-                ),
-                Kind::ScanXlsx(_) => {
-                    crate::pages::files::pick_save(&dir, &path, &[("Excel", &["xlsx"])])
-                }
-                Kind::ScanPdf(_) => {
-                    crate::pages::files::pick_save(&dir, &path, &[("PDF", &["pdf"])])
-                }
-            }
-        } else {
-            Some(PathBuf::from(path.trim()))
-        };
-        let Some(p) = picked else {
-            if cfg!(target_os = "android") {
-                crate::pages::files::unavailable(app);
+        // اندروید: خروجی به فایل موقت در حافظهٔ اپ → SAF (CREATE_DOCUMENT) → نوشتن در سند
+        #[cfg(target_os = "android")]
+        {
+            let _ = (&dir_placeholder(), &path);
+            if let Some(bytes) = export_to_bytes(&app.project, &app.project.scanned, kind) {
+                crate::android::create_for_write(kind_label(kind), bytes);
+                app.push_toast("انتخاب محل ذخیره…", ToastKind::Info);
+            } else {
+                app.push_toast("ساخت خروجی ممکن نشد.", ToastKind::Error);
             }
             continue;
-        };
-        crate::pages::files::remember_dir(app, &ctx, &p);
-        run_export(app, &ctx, kind, p);
-        app.push_toast("ساخت خروجی آغاز شد.", ToastKind::Info);
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            let dir = app.settings.last_dir.clone();
+            let picked = if path.trim().is_empty() {
+                match kind {
+                    Kind::Csv => crate::pages::files::pick_folder(&dir),
+                    Kind::Xlsx => crate::pages::files::pick_save(
+                        &dir,
+                        "خروجی-مغایرت‌گیری.xlsx",
+                        &[("Excel", &["xlsx"])],
+                    ),
+                    Kind::Html => crate::pages::files::pick_save(
+                        &dir,
+                        "گزارش-مغایرت‌گیری.html",
+                        &[("HTML", &["html"])],
+                    ),
+                    Kind::Pdf => crate::pages::files::pick_save(
+                        &dir,
+                        "گزارش-مغایرت‌گیری.pdf",
+                        &[("PDF", &["pdf"])],
+                    ),
+                    Kind::ScanXlsx(_) => {
+                        crate::pages::files::pick_save(&dir, &path, &[("Excel", &["xlsx"])])
+                    }
+                    Kind::ScanPdf(_) => {
+                        crate::pages::files::pick_save(&dir, &path, &[("PDF", &["pdf"])])
+                    }
+                }
+            } else {
+                Some(PathBuf::from(path.trim()))
+            };
+            let Some(p) = picked else {
+                if cfg!(target_os = "android") {
+                    crate::pages::files::unavailable(app);
+                }
+                continue;
+            };
+            crate::pages::files::remember_dir(app, &ctx, &p);
+            run_export(app, &ctx, kind, p);
+            app.push_toast("ساخت خروجی آغاز شد.", ToastKind::Info);
+        }
+    }
+}
+
+/// برچسب نوع خروجی (برای نام/MIME در SAF)
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn kind_label(k: Kind) -> &'static str {
+    match k {
+        Kind::Xlsx | Kind::ScanXlsx(_) => "xlsx",
+        Kind::Html => "html",
+        Kind::Pdf | Kind::ScanPdf(_) => "pdf",
+        Kind::Csv => "csv",
+    }
+}
+
+#[cfg(target_os = "android")]
+fn dir_placeholder() -> &'static str {
+    ""
+}
+
+/// ساخت خروجی در حافظه (اندروید): همان موتورهای مسیرمحور روی فایل موقت
+#[cfg(target_os = "android")]
+fn export_to_bytes(
+    project: &mghb_core::project::Project,
+    scanned: &[mghb_core::scan::ScannedFile],
+    kind: Kind,
+) -> Option<Vec<u8>> {
+    use std::io::Write as _;
+    let tmp = std::env::temp_dir().join(format!(
+        "mghb-export-{}.{}",
+        std::process::id(),
+        kind_label(kind)
+    ));
+    let path = tmp.clone();
+    let ok = match kind {
+        Kind::Xlsx => mghb_core::export::export_xlsx(&path, project).is_ok(),
+        Kind::Html => mghb_core::export::write_html(&path, project).is_ok(),
+        Kind::Pdf => mghb_core::pdf::write_pdf(&path, project).is_ok(),
+        Kind::Csv => {
+            // در اندروید یک CSV ترکیبی (تطبیق‌ها + بانک + دفتر در یک فایل) به‌جای پوشه
+            let mut out = std::fs::File::create(&path).ok()?;
+            let _ = writeln!(
+                out,
+                "نوع,تاریخ بانک,شرح بانک,مبلغ بانک,تاریخ دفتر,شرح دفتر,مبلغ دفتر,اطمینان"
+            );
+            if let Some(res) = &project.result {
+                for m in &res.matches {
+                    let b = m.bank_ids.first().and_then(|i| project.bank_txns.get(*i));
+                    let l = m
+                        .ledger_ids
+                        .first()
+                        .and_then(|i| project.ledger_entries.get(*i));
+                    let _ = writeln!(
+                        out,
+                        "{},{},{},{},{},{},{},{}",
+                        m.kind.label_fa(),
+                        b.map(|x| x.date.to_string()).unwrap_or_default(),
+                        csv_escape(b.map(|x| x.desc.as_str()).unwrap_or_default()),
+                        m.amount_bank,
+                        l.map(|x| x.date.to_string()).unwrap_or_default(),
+                        csv_escape(l.map(|x| x.desc.as_str()).unwrap_or_default()),
+                        m.amount_ledger,
+                        m.confidence
+                    );
+                }
+            }
+            out.flush().is_ok()
+        }
+        Kind::ScanXlsx(i) => scanned
+            .get(i)
+            .map(|f| mghb_core::scan_export::export_scanned_xlsx(&path, f).is_ok())
+            .unwrap_or(false),
+        Kind::ScanPdf(i) => scanned
+            .get(i)
+            .map(|f| mghb_core::scan_export::export_scanned_pdf(&path, f).is_ok())
+            .unwrap_or(false),
+    };
+    if !ok {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    let bytes = std::fs::read(&tmp).ok();
+    let _ = std::fs::remove_file(&tmp);
+    bytes
+}
+
+#[cfg(target_os = "android")]
+fn csv_escape(s: &str) -> String {
+    if s.contains(',') || s.contains('"') || s.contains('\n') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
     }
 }
 

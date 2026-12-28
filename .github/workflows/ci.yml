@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# قانون پروژه: هیچ خروجی «تأییدشده» نیست مگر اینکه واقعاً اجرا شود (ویندوز: اسکرین‌شات؛ اندروید: امولاتور).
+# هیچ ریلزی از این ورک‌فلو منتشر نمی‌شود (ریلیز فقط در release.yml و فقط به‌صورت درفت).
 jobs:
-  test-linux:
+  linux-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,18 +22,125 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: فرمت
-        run: cargo fmt --all --check || true
-      - name: تست هسته و CLI (اتمیک + یکپارچگی + E2E)
-        run: cargo test -p mghb-core -p mghb-cli
-      - name: Clippy
-        run: cargo clippy -p mghb-core -p mghb-cli
+      - name: فرمت (سخت‌گیرانه)
+        run: cargo fmt --all --check
+      - name: تست کل workspace
+        run: cargo test --workspace
+      - name: Clippy (هسته + CLI + GUI؛ بدون -D warnings تا lintهای سبک core مانع نشوند)
+        run: cargo clippy --workspace --all-targets
+      - name: "چک نوع اندروید (بدون NDK: cargo check با target)"
+        run: |
+          rustup target add aarch64-linux-android
+          cargo check -p mghb-gui --target aarch64-linux-android --lib
 
-  build-windows:
+  windows-smoke:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: بیلد کامل روی ویندوز (هسته + CLI + GUI)
+      - name: بیلد ریلیز (هسته + CLI + GUI)
         run: cargo build --release --workspace
+      - name: تشخیص گرافیک (اطلاعات)
+        shell: pwsh
+        run: Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion | Format-List
+      - name: "اسموک واقعی: اجرا + اسکرین‌شات (wgpu/DX12 → WARP)"
+        shell: pwsh
+        run: |
+          # wgpu با DX12 روی WARP (بدون GPU در CI، OpenGL فقط 1.1 است → glow شکست می‌خورد)
+          $env:MGHB_RENDERER = "wgpu"
+          $env:WGPU_BACKEND = "dx12"
+          $env:WGPU_POWER_PREF = "low"
+          $shot = "$PWD\ci-shot.png"
+          $p = Start-Process -Wait -PassThru target\release\mghb-gui.exe -ArgumentList '--demo','--screenshot',"$shot"
+          if ($p.ExitCode -ne 0) { Write-Host "exit=$($p.ExitCode)"; exit 1 }
+          $f = Get-Item $shot
+          Write-Host "PNG bytes: $($f.Length)"
+          if ($f.Length -lt 20000) { Write-Host "اسکرین‌شات خیلی کوچک است (تک‌رنگ؟)"; exit 1 }
+      - name: بررسی چندرنگی PNG (نه تک‌رنگ)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $bmp = [System.Drawing.Bitmap]::FromFile("$PWD\ci-shot.png")
+          $set = New-Object System.Collections.Generic.HashSet[int]
+          for ($y = 0; $y -lt $bmp.Height; $y += 16) { for ($x = 0; $x -lt $bmp.Width; $x += 16) { [void]$set.Add($bmp.GetPixel($x, $y).ToArgb()) } }
+          $bmp.Dispose()
+          Write-Host "رنگ‌های متمایز: $($set.Count)"
+          if ($set.Count -lt 20) { Write-Host "تصویر تقریباً تک‌رنگ است — رندر نشده؟"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshot
+          path: ci-shot.png
+          if-no-files-found: error
+
+  android-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: نصب وابستگی سیستمی
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip unzip llvm
+      - name: نصب xbuild (نسخهٔ فعال از گیت‌هاب)
+        run: cargo install --git https://github.com/rust-mobile/xbuild --locked xbuild
+      - name: ساخت APK x64 (برای امولاتور) با dex
+        run: MGHB_ARCHS=x64 MGHB_OUT=$PWD/apk-out bash tools/build_apk.sh
+      - name: تأیید ساختاری APK (aapt/apksigner/dex)
+        run: |
+          APK=$(ls apk-out/*.apk | head -1)
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/apksigner verify --min-sdk-version 24 "$APK"
+          $BT/aapt dump badging "$APK" | grep -E "launchable-activity|native-code"
+          unzip -l "$APK" | grep -E "classes.dex|lib/x86_64/libmghb_gui.so"
+      - name: فعال‌سازی KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: اجرای امولاتور اندروید (API 34، x86_64)
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          ram-size: 2048M
+          disable-animations: true
+          script: |
+            APK=$(ls apk-out/*.apk | head -1)
+            echo "== install"
+            adb install -r "$APK"
+            echo "== start"
+            adb shell am start -W -n ir.kyanoosh.mghb/ir.kyanoosh.mghb.MghbActivity
+            sleep 12
+            echo "== alive?"
+            PID=$(adb shell pidof ir.kyanoosh.mghb || true)
+            if [ -z "$PID" ]; then echo "برنامه زنده نیست (کرش؟)"; adb logcat -d | grep -E "FATAL EXCEPTION|panic|RustStdoutStderr|UnsatisfiedLinkError|mghb" | tail -80; exit 1; fi
+            echo "pid=$PID"
+            adb shell dumpsys window windows | grep -E "mCurrentFocus|mFocusedApp" || true
+            echo "== screencap"
+            adb exec-out screencap -p > emulator.png
+            ls -la emulator.png
+            echo "== logcat"
+            adb logcat -d > logcat.txt
+            if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at" logcat.txt; then echo "کرش/پانیک در لاگ"; exit 1; fi
+            echo "== crash log from app"
+            adb shell "run-as ir.kyanoosh.mghb cat files/mghb-crash-log.txt" 2>/dev/null || adb shell "cat /sdcard/Android/data/ir.kyanoosh.mghb/files/mghb-crash-log.txt" 2>/dev/null || echo "(فایل کرش نیست — خوب)"
+            echo "== جست‌وجوی گرافیک در لاگ"
+            grep -E "mghb-log|رندرکننده|wgpu" logcat.txt | head -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-emulator
+          path: |
+            emulator.png
+            logcat.txt
+            apk-out/*.apk
+          if-no-files-found: ignore

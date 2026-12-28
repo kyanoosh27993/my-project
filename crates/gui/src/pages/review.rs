@@ -101,21 +101,32 @@ impl Default for ReviewState {
 }
 
 /// افزودن فایل با گفت‌وگو و اسکن در رشتهٔ کاری
+/// اندروید: SAF (نتیجه به‌صورت ناهمگام با JobMsg::Scanned می‌رسد)
 pub fn pick_and_scan(app: &mut App, kind: SourceKind, ctx: &egui::Context) {
-    let filters: &[(&str, &[&str])] = if kind == SourceKind::Bank {
-        &[("فایل بانک", &["csv", "xlsx", "xls", "pdf", "txt"])]
-    } else {
-        &[("فایل دفتر", &["csv", "xlsx", "xls", "txt"])]
-    };
-    let dir = app.settings.last_dir.clone();
-    let Some(path) = crate::pages::files::pick_file(&dir, filters) else {
-        if cfg!(target_os = "android") {
-            crate::pages::files::unavailable(app);
-        }
+    #[cfg(target_os = "android")]
+    {
+        let _ = ctx;
+        crate::android::open_for_scan(kind);
+        app.push_toast("انتخاب فایل…", crate::app::ToastKind::Info);
         return;
-    };
-    crate::pages::files::remember_dir(app, ctx, &path);
-    app.scan_file(kind, &path, ctx);
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let filters: &[(&str, &[&str])] = if kind == SourceKind::Bank {
+            &[("فایل بانک", &["csv", "xlsx", "xls", "pdf", "txt"])]
+        } else {
+            &[("فایل دفتر", &["csv", "xlsx", "xls", "txt"])]
+        };
+        let dir = app.settings.last_dir.clone();
+        let Some(path) = crate::pages::files::pick_file(&dir, filters) else {
+            if cfg!(target_os = "android") {
+                crate::pages::files::unavailable(app);
+            }
+            return;
+        };
+        crate::pages::files::remember_dir(app, ctx, &path);
+        app.scan_file(kind, &path, ctx);
+    }
 }
 
 /// چه ستون‌هایی نمایش داده می‌شوند (از نقش‌های ستون‌های فایل)

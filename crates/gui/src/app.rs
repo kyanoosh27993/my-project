@@ -199,6 +199,9 @@ pub struct Jobs {
 impl Default for Jobs {
     fn default() -> Self {
         let (tx, rx) = std::sync::mpsc::channel();
+        // اندروید: SAF نتیجه را از رشتهٔ کاری با همین کانال به UI می‌فرستد
+        #[cfg(target_os = "android")]
+        crate::android::set_sender(tx.clone());
         Jobs {
             tx,
             rx,
@@ -206,6 +209,21 @@ impl Default for Jobs {
         }
     }
 }
+
+// «یک TextEdit همین فریم فوکوس داشت» — برای نمایش/پنهان‌کردن صفحه‌کلید اندروید
+#[cfg(target_os = "android")]
+thread_local! {
+    static TEXT_FOCUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// ثبت فوکوس یک TextEdit (از ویجت‌های متنی صدا زده می‌شود؛ فقط اندروید اثر دارد)
+#[cfg(target_os = "android")]
+pub fn note_text_focus(has_focus: bool) {
+    TEXT_FOCUSED.with(|c| c.set(c.get() || has_focus));
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn note_text_focus(_has_focus: bool) {}
 
 // ---------------------------------------------------------------------------
 // وضعیت اسکرین‌شات
@@ -263,6 +281,8 @@ pub struct App {
     pub results_tab: usize,
     pub exports_paths: crate::pages::exports::ExportPaths,
     pub show_about: bool,
+    /// کلید بازگشت اندروید (در raw_input_hook ثبت؛ در ui_frame مصرف)
+    pub back_requested: bool,
 
     pub shot: Option<ShotState>,
     pub demo: bool,
@@ -293,6 +313,7 @@ impl App {
             results_tab: 0,
             exports_paths: Default::default(),
             show_about: false,
+            back_requested: false,
             shot: screenshot.map(|path| ShotState {
                 started: Instant::now(),
                 requested: false,
@@ -816,6 +837,15 @@ impl App {
         let ctx = root.ctx().clone();
         let dt = ctx.input(|i| i.stable_dt);
         self.tick_toasts(dt);
+        #[cfg(target_os = "android")]
+        self.handle_back(&ctx);
+        // اندروید: صفحه‌کلید نرم‌افزاری فقط وقتی یک فیلد متنی (TextEdit) فوکوس دارد
+        #[cfg(target_os = "android")]
+        {
+            let focused = TEXT_FOCUSED.with(|c| c.get());
+            TEXT_FOCUSED.with(|c| c.set(false));
+            crate::android::ime::set_visible(focused);
+        }
         self.poll_jobs(&ctx);
         self.apply_theme_and_zoom(&ctx);
         self.handle_screenshot(&ctx);
@@ -836,9 +866,132 @@ impl App {
     }
 }
 
+impl App {
+    /// کلید بازگشت اندروید: برگه/مودال باز → بستن؛ صفحه ≠ خانه → خانه؛ خانه → خروج
+    #[cfg(target_os = "android")]
+    fn handle_back(&mut self, ctx: &egui::Context) {
+        if !self.back_requested {
+            return;
+        }
+        self.back_requested = false;
+        if self.show_about {
+            self.show_about = false;
+            return;
+        }
+        if self.review.sheet || self.review.banner_sheet {
+            self.review.sheet = false;
+            self.review.banner_sheet = false;
+            return;
+        }
+        if self.review.num.is_some() || self.review.text.is_some() {
+            self.review.num = None;
+            self.review.text = None;
+            return;
+        }
+        if self.page != Page::Dashboard {
+            self.page = Page::Dashboard;
+            return;
+        }
+        crate::android::finish_app();
+        let _ = ctx;
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, root: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.ui_frame(root);
+    }
+
+    /// پیش از هر فریم: رویدادهای IME اندروید و کلید بازگشت به egui تزریق می‌شوند
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_os = "android")]
+        {
+            use crate::android::ime;
+            let mut repaint = false;
+            for ev in ime::take() {
+                repaint = true;
+                match ev {
+                    ime::ImeEvent::Text(t) => raw.events.push(egui::Event::Text(t)),
+                    ime::ImeEvent::Enter => raw.events.push(egui::Event::Key {
+                        key: egui::Key::Enter,
+                        physical_key: Some(egui::Key::Enter),
+                        pressed: true,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    }),
+                    ime::ImeEvent::Delete { before, after } => {
+                        let key = if before > 0 {
+                            egui::Key::Backspace
+                        } else {
+                            egui::Key::Delete
+                        };
+                        for _ in 0..before.max(after) {
+                            raw.events.push(egui::Event::Key {
+                                key,
+                                physical_key: Some(key),
+                                pressed: true,
+                                repeat: false,
+                                modifiers: egui::Modifiers::NONE,
+                            });
+                            raw.events.push(egui::Event::Key {
+                                key,
+                                physical_key: Some(key),
+                                pressed: false,
+                                repeat: false,
+                                modifiers: egui::Modifiers::NONE,
+                            });
+                        }
+                    }
+                }
+            }
+            // ارتفاع صفحه‌کلید → جابه‌جایی مستطیل محتوا
+            let inset = ime::inset();
+            if inset > 0.0 {
+                let ppp = raw
+                    .viewports
+                    .get(&egui::ViewportId::ROOT)
+                    .and_then(|v| v.native_pixels_per_point)
+                    .unwrap_or(1.0)
+                    .max(0.5);
+                // پیکسل فیزیکی → نقطهٔ منطقی
+                let px = (inset / ppp).round();
+                if let Some(vp) = raw.viewports.get_mut(&egui::ViewportId::ROOT) {
+                    if let Some(r) = vp.outer_rect {
+                        if r.is_finite() {
+                            let mut r2 = r;
+                            r2.max.y = (r2.max.y - px).max(r2.min.y + 200.0);
+                            vp.outer_rect = Some(r2);
+                        }
+                    }
+                }
+                // مستطیل صفحه‌ای که egui می‌بیند هم کوچک شود
+                if let Some(mut r) = raw.screen_rect {
+                    if r.is_finite() {
+                        r.max.y = (r.max.y - px).max(r.min.y + 200.0);
+                        raw.screen_rect = Some(r);
+                    }
+                }
+            }
+            if repaint {
+                ctx.request_repaint();
+            }
+            // کلید بازگشت: popup/برگه باز → ببند؛ صفحه ≠ خانه → خانه؛ خانه → خروج
+            raw.events.retain(|e| {
+                if let egui::Event::Key {
+                    key: egui::Key::BrowserBack,
+                    pressed: true,
+                    ..
+                } = e
+                {
+                    self.back_requested = true;
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = (ctx, raw);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

@@ -895,6 +895,7 @@ pub fn search_box(ui: &mut Ui, text: &mut String, placeholder: &str) -> Response
             .hint_text(egui::RichText::new(placeholder).color(t.text3))
             .font(egui::TextStyle::Small),
     );
+    crate::app::note_text_focus(te_resp.has_focus());
     if clear.is_some() {
         let cr = egui::Rect::from_center_size(
             egui::pos2(inner.left() + 10.0, rect.center().y),
@@ -1099,6 +1100,7 @@ pub fn text_field(ui: &mut Ui, text: &mut String, placeholder: &str, width: f32)
             .hint_text(egui::RichText::new(placeholder).color(t.text3))
             .font(egui::TextStyle::Body),
     );
+    crate::app::note_text_focus(te_resp.has_focus());
     p.rect_stroke(
         rect,
         t.r_button(),

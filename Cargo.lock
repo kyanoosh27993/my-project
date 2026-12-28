@@ -2468,6 +2468,7 @@ dependencies = [
  "android-activity",
  "eframe",
  "image",
+ "jni",
  "mghb-core",
  "rfd",
  "serde",

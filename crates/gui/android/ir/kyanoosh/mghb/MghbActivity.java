@@ -1,0 +1,241 @@
+// اکتیویتی کمکی برنامه — زیرکلاس NativeActivity برای قابلیت‌هایی که NDK ندارد:
+//   ۱) onActivityResult برای SAF (انتخاب/ایجاد سند) → JNI
+//   ۲) EditText مخفی برای IME (تایپ فارسی/میانجی‌های ترکیبی) → JNI
+//   ۳) نمایش/پنهان‌کردن صفحه‌کلید نرم‌افزاری و ارتفاع IME
+// بسته: ir.kyanoosh.mghb؛ امضا: MghbActivity (android:has_code=true در manifest)
+package ir.kyanoosh.mghb;
+
+import android.content.Intent;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+
+public class MghbActivity extends android.app.NativeActivity {
+    // کدهای درخواست (باید با ثابت‌های Rust یکی باشند)
+    public static final int REQ_OPEN = 7101;
+    public static final int REQ_CREATE = 7102;
+
+    private EditText imeView;
+    private int imeInset = 0;
+    private ViewTreeObserver.OnGlobalLayoutListener layoutListener;
+
+    // ----- native (تعریف در crates/gui/src/android/mod.rs) -----
+    public static native void nativeOnResult(int req, int res, String uri);
+    public static native void nativeCommitText(String text);
+    public static native void nativeDeleteSurrounding(int before, int after);
+    public static native void nativeImeInset(int bottom);
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        createImeView();
+        installInsetListener();
+    }
+
+    // ----- SAF: نتیجهٔ انتخاب/ایجاد سند -----
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        String uri = (data == null || data.getData() == null) ? null : data.getData().toString();
+        try {
+            nativeOnResult(req, res, uri);
+        } catch (UnsatisfiedLinkError e) {
+            android.util.Log.e("mghb", "nativeOnResult not linked", e);
+        }
+    }
+
+    // ----- IME: EditText مخفی که اتصال ورودی را خودمان می‌سازد -----
+    private void createImeView() {
+        imeView = new EditText(this) {
+            @Override
+            public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+                outAttrs.inputType = EditorInfo.TYPE_CLASS_TEXT
+                        | EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+                outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN
+                        | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+                outAttrs.initialSelStart = 0;
+                outAttrs.initialSelEnd = 0;
+                return new BaseInputConnection(this, true) {
+                    @Override
+                    public boolean commitText(CharSequence text, int newCursorPosition) {
+                        if (text != null && text.length() > 0) {
+                            nativeCommitText(text.toString());
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public boolean setComposingText(CharSequence text, int newCursorPosition) {
+                        // متن ترکیبیِ در حال تایپ را هم فوراً اعمال می‌کنیم (رفتار ساده و قابل پیش‌بینی)
+                        if (text != null && text.length() > 0) {
+                            nativeCommitText(text.toString());
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public boolean finishComposingText() {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean deleteSurroundingText(int before, int after) {
+                        nativeDeleteSurrounding(before, after);
+                        return true;
+                    }
+
+                    @Override
+                    public boolean deleteSurroundingTextInCodePoints(int before, int after) {
+                        nativeDeleteSurrounding(before, after);
+                        return true;
+                    }
+
+                    @Override
+                    public boolean sendKeyEvent(KeyEvent event) {
+                        // کلیدهای فیزیکی/نرم‌افزاری (Enter، Backspace، حرکت) که به‌صورت KeyEvent می‌آیند
+                        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                            int c = event.getUnicodeChar();
+                            if (c != 0) {
+                                nativeCommitText(new String(Character.toChars(c)));
+                            } else if (event.getKeyCode() == KeyEvent.KEYCODE_DEL) {
+                                nativeDeleteSurrounding(1, 0);
+                            } else if (event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                                    || event.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                                nativeCommitText("\n");
+                            }
+                        }
+                        return true;
+                    }
+                };
+            }
+        };
+        imeView.setFocusableInTouchMode(true);
+        imeView.setFocusable(true);
+        imeView.setVisibility(View.VISIBLE);
+        imeView.setAlpha(0.01f);
+        imeView.setWidth(1);
+        imeView.setHeight(1);
+        // روی گوشی‌های جدید content root یک FrameLayout است؛ EditText را در گوشهٔ پایین-راست می‌گذاریم
+        try {
+            ViewGroup root = (ViewGroup) getWindow().getDecorView().findViewById(android.R.id.content);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(1, 1);
+            lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.END;
+            root.addView(imeView, lp);
+        } catch (Exception e) {
+            android.util.Log.w("mghb", "ime view add failed", e);
+        }
+    }
+
+    /** نمایش صفحه‌کلید (از Rust صدا زده می‌شود؛ باید در رشتهٔ جاوا باشد) */
+    public void showKeyboard() {
+        runOnUiThread(() -> {
+            if (imeView == null) return;
+            imeView.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(imeView, InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
+    }
+
+    /** پنهان‌کردن صفحه‌کلید */
+    public void hideKeyboard() {
+        runOnUiThread(() -> {
+            if (imeView == null) return;
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(imeView.getWindowToken(), 0);
+            }
+        });
+    }
+
+    /** ارتفاع صفحه‌کلید (پیکسل) — برای جابه‌جایی برگه‌های پایین */
+    public int imeBottomInset() {
+        return imeInset;
+    }
+
+    // ----- ارتفاع IME: از تفاوت ارتفاع قابل مشاهدهٔ root -----
+    private void installInsetListener() {
+        final View root = getWindow().getDecorView().getRootView();
+        final Rect r = new Rect();
+        layoutListener = () -> {
+            root.getWindowVisibleDisplayFrame(r);
+            int inset = Math.max(0, root.getHeight() - r.bottom);
+            if (inset > root.getHeight() / 3) inset = 0; // نوار ناوبری/وضعیت را IME حساب نمی‌کنیم
+            if (inset != imeInset) {
+                imeInset = inset;
+                try {
+                    nativeImeInset(inset);
+                } catch (UnsatisfiedLinkError ignored) {
+                }
+            }
+        };
+        root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (layoutListener != null) {
+            View root = getWindow().getDecorView().getRootView();
+            if (root.getViewTreeObserver().isAlive()) {
+                root.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+            }
+            layoutListener = null;
+        }
+        super.onDestroy();
+    }
+
+    /** بازکردن سند با SAF (از Rust با شرط MIME صدا زده می‌شود) */
+    public void openDocument(String[] mimes) {
+        runOnUiThread(() -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            if (mimes != null && mimes.length > 0) {
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes);
+            }
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            try {
+                startActivityForResult(intent, REQ_OPEN);
+            } catch (Exception e) {
+                android.util.Log.e("mghb", "openDocument failed", e);
+                nativeOnResult(REQ_OPEN, 0, null);
+            }
+        });
+    }
+
+    /** ایجاد سند با SAF (مثلاً «خروجی.xlsx») */
+    public void createDocument(String mime, String name) {
+        runOnUiThread(() -> {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mime == null ? "*/*" : mime);
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            if (name != null && !name.isEmpty()) {
+                intent.putExtra(Intent.EXTRA_TITLE, name);
+            }
+            try {
+                startActivityForResult(intent, REQ_CREATE);
+            } catch (Exception e) {
+                android.util.Log.e("mghb", "createDocument failed", e);
+                nativeOnResult(REQ_CREATE, 0, null);
+            }
+        });
+    }
+
+    /** بستن برنامه (کلید بازگشت در صفحهٔ خانه) */
+    public void finishApp() {
+        runOnUiThread(this::finish);
+    }
+}

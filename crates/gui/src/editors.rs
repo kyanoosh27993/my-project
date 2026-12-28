@@ -118,6 +118,7 @@ impl NumEditor {
                 .align(egui::Align2::RIGHT_BOTTOM)
                 .font(egui::FontSelection::FontId(num_font(size, false))),
         );
+        crate::app::note_text_focus(resp.has_focus());
         let sanitized = sanitize(self.kind, &self.buffer);
         if sanitized != self.buffer {
             self.buffer = sanitized;
@@ -182,6 +183,7 @@ impl TextEditor {
                 .align(egui::Align2::RIGHT_BOTTOM)
                 .font(egui::TextStyle::Body),
         );
+        crate::app::note_text_focus(resp.has_focus());
         let enter = te.input(|i| i.key_pressed(egui::Key::Enter));
         let esc = te.input(|i| i.key_pressed(egui::Key::Escape));
         if enter {

@@ -40,6 +40,8 @@ pub fn pick_folder(dir: &str) -> Option<std::path::PathBuf> {
     d.pick_folder()
 }
 
+/// اندروید: انتخاب فایل ناهمگام است (SAF) — این توابع همیشه None می‌دهند و پیام راهنما می‌دهند.
+/// مسیر درست: `crate::android::open_for_scan(kind)` / `create_for_write(label, bytes)`.
 #[cfg(target_os = "android")]
 pub fn pick_file(_dir: &str, _filters: &[(&str, &[&str])]) -> Option<std::path::PathBuf> {
     None

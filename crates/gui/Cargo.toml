@@ -39,3 +39,5 @@ rfd = "0.15"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }
+# SAF/IME: JNI (نسخهٔ همان android-activity برای سازگاری)
+jni = "0.22"

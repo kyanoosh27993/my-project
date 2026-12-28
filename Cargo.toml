@@ -12,3 +12,17 @@ authors = ["kyanoosh27993"]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+
+# پروفایل ریلیز (reviews/platform.md بند ۴): حجم کمتر و سریع‌تر؛ panic=abort پس از اجرای hook کرش
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+# نسخهٔ smoke در CI سریع‌تر (lto نازک)
+[profile.release-smoke]
+inherits = "release"
+lto = "thin"
+panic = "unwind"
