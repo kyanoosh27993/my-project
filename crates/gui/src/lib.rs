@@ -6,6 +6,7 @@
 pub mod app;
 pub mod crash;
 pub mod entry;
+pub mod rtl;
 pub mod screens;
 pub mod ui_kit;
 

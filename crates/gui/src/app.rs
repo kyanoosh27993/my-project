@@ -11,6 +11,24 @@ use crate::screens;
 
 pub const VAZIR_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Regular.ttf");
 pub const VAZIR_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Bold.ttf");
+/// فونت‌های مشتق‌شدهٔ «Num»: رقم ASCII → گلیف رقم فارسی (تولید با tools/make_num_fonts.py) —
+/// برای شکل‌دهی LTR گارانتی‌شدهٔ قطعه‌های عددی در موتور RTL (بخش rtl.rs).
+pub const VAZIR_NUM_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Regular-Num.ttf");
+pub const VAZIR_NUM_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Bold-Num.ttf");
+
+pub const FAMILY_REGULAR: &str = "Vazirmatn";
+pub const FAMILY_BOLD: &str = "Vazirmatn-Bold";
+pub const FAMILY_NUM_REGULAR: &str = "VazirmatnNum";
+pub const FAMILY_NUM_BOLD: &str = "VazirmatnNum-Bold";
+
+/// فونت معمولی رابط با اندازهٔ دلخواه
+pub fn font(size: f32) -> egui::FontId {
+    egui::FontId::new(size, egui::FontFamily::Name(FAMILY_REGULAR.into()))
+}
+/// فونت بولد رابط با اندازهٔ دلخواه
+pub fn font_bold(size: f32) -> egui::FontId {
+    egui::FontId::new(size, egui::FontFamily::Name(FAMILY_BOLD.into()))
+}
 
 // ---------------------------------------------------------------------------
 // صفحه‌ها
@@ -626,7 +644,7 @@ impl eframe::App for App {
 // فونت و استایل
 // ---------------------------------------------------------------------------
 
-fn install_fonts(ctx: &egui::Context) {
+pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert(
         "Vazirmatn-Regular".to_owned(),
@@ -635,6 +653,22 @@ fn install_fonts(ctx: &egui::Context) {
     fonts.font_data.insert(
         "Vazirmatn-Bold".to_owned(),
         std::sync::Arc::new(egui::FontData::from_static(VAZIR_BOLD)),
+    );
+    fonts.font_data.insert(
+        "VazirmatnNum-Regular".to_owned(),
+        std::sync::Arc::new(egui::FontData::from_static(VAZIR_NUM_REGULAR)),
+    );
+    fonts.font_data.insert(
+        "VazirmatnNum-Bold".to_owned(),
+        std::sync::Arc::new(egui::FontData::from_static(VAZIR_NUM_BOLD)),
+    );
+    fonts.families.insert(
+        egui::FontFamily::Name(FAMILY_NUM_REGULAR.into()),
+        vec!["VazirmatnNum-Regular".to_owned(), "Vazirmatn-Regular".to_owned()],
+    );
+    fonts.families.insert(
+        egui::FontFamily::Name(FAMILY_NUM_BOLD.into()),
+        vec!["VazirmatnNum-Bold".to_owned(), "Vazirmatn-Bold".to_owned()],
     );
     // خانواده اختصاصی «Vazirmatn» (معمولی + بولد)
     fonts.families.insert(
