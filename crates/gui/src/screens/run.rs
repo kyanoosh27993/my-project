@@ -52,8 +52,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     ui.add_space(10.0);
 
-    let has_data =
-        !app.project.bank_txns.is_empty() && !app.project.ledger_entries.is_empty();
+    let has_data = !app.project.bank_txns.is_empty() && !app.project.ledger_entries.is_empty();
     if !has_data {
         ui.label(
             egui::RichText::new(

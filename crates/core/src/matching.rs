@@ -6,9 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::jalali::JalaliDate;
-use crate::models::{
-    BankTxn, LedgerEntry, Match, MatchKind, ReconciliationResult, Side, Stats,
-};
+use crate::models::{BankTxn, LedgerEntry, Match, MatchKind, ReconciliationResult, Side, Stats};
 use crate::persian::{format_number, similarity};
 
 /// تنظیمات موتور تطبیق — قابل ویرایش از GUI/CLI (مصوبه D9)
@@ -100,7 +98,9 @@ fn pass_ref_exact(bank: &[BankTxn], ledger: &[LedgerEntry], _cfg: &MatchConfig, 
             continue;
         }
         let Some(r) = &b.reference else { continue };
-        let Some(&li) = by_doc.get(r.trim()) else { continue };
+        let Some(&li) = by_doc.get(r.trim()) else {
+            continue;
+        };
         if w.used_ledger[li] {
             continue;
         }
@@ -118,10 +118,7 @@ fn pass_ref_exact(bank: &[BankTxn], ledger: &[LedgerEntry], _cfg: &MatchConfig, 
                 confidence: 100,
                 evidence: vec![
                     format!("شماره مرجع/سند یکسان: {r}"),
-                    format!(
-                        "مبلغ برابر: {} ریال",
-                        format_number(amount, false)
-                    ),
+                    format!("مبلغ برابر: {} ریال", format_number(amount, false)),
                 ],
                 amount_bank: amount,
                 amount_ledger: l.amount(),
@@ -270,7 +267,12 @@ fn pass_fuzzy(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w: &m
 
 // ---------- گذر ۴: مغایرت مبلغ ----------
 
-fn pass_amount_mismatch(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w: &mut Working) {
+fn pass_amount_mismatch(
+    bank: &[BankTxn],
+    ledger: &[LedgerEntry],
+    cfg: &MatchConfig,
+    w: &mut Working,
+) {
     // الف) مرجع یکسان اما مبلغ متفاوت
     let mut by_doc: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for l in ledger {
@@ -283,7 +285,9 @@ fn pass_amount_mismatch(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchCon
             continue;
         }
         let Some(r) = &b.reference else { continue };
-        let Some(&li) = by_doc.get(r.trim()) else { continue };
+        let Some(&li) = by_doc.get(r.trim()) else {
+            continue;
+        };
         if w.used_ledger[li] {
             continue;
         }
@@ -448,7 +452,13 @@ fn find_contiguous(
                 };
                 if better {
                     let cnt = idxs.len();
-                    best = Some((idxs, uni, cands[i].date.day_number(), cands[j - 1].date.day_number(), cnt));
+                    best = Some((
+                        idxs,
+                        uni,
+                        cands[i].date.day_number(),
+                        cands[j - 1].date.day_number(),
+                        cnt,
+                    ));
                 }
             }
         }
@@ -492,7 +502,15 @@ fn find_subset_dfs(
         // شاخه الف: برداشتن قلم جاری
         if items[pos].0 <= remaining {
             chosen.push(pos);
-            if let Some(r) = dfs(items, pos + 1, remaining - items[pos].0, chosen, k_max, nodes, budget) {
+            if let Some(r) = dfs(
+                items,
+                pos + 1,
+                remaining - items[pos].0,
+                chosen,
+                k_max,
+                nodes,
+                budget,
+            ) {
                 return Some(r);
             }
             chosen.pop();
@@ -500,9 +518,20 @@ fn find_subset_dfs(
         // شاخه ب: رد کردن قلم جاری
         dfs(items, pos + 1, remaining, chosen, k_max, nodes, budget)
     }
-    let chosen = dfs(&items, 0, target, &mut Vec::new(), cfg.subset_max_items, &mut nodes, cfg.subset_node_budget)?;
+    let chosen = dfs(
+        &items,
+        0,
+        target,
+        &mut Vec::new(),
+        cfg.subset_max_items,
+        &mut nodes,
+        cfg.subset_node_budget,
+    )?;
     let descs: Vec<&str> = chosen.iter().map(|&i| cands[i].desc.as_str()).collect();
-    Some((chosen.iter().map(|&i| cands[i].idx).collect(), uniformity(&descs)))
+    Some((
+        chosen.iter().map(|&i| cands[i].idx).collect(),
+        uniformity(&descs),
+    ))
 }
 
 fn pass_aggregate(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w: &mut Working) {
@@ -556,14 +585,14 @@ fn pass_aggregate(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w
                 bank_side_label(bank_side),
                 format_number(target, false),
                 format_number(target, false),
-                l.date.to_string(),
+                l.date,
                 l.desc
             ));
             if let Some((s, e)) = span {
                 evidence.push(format!(
                     "بازه تراکنش‌های بانکی: {} تا {} ({} روز)",
-                    JalaliDate::from_day_number(s).to_string(),
-                    JalaliDate::from_day_number(e).to_string(),
+                    JalaliDate::from_day_number(s),
+                    JalaliDate::from_day_number(e),
                     e - s
                 ));
             }
@@ -626,7 +655,7 @@ fn pass_aggregate(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w
             evidence.push(format!(
                 "تراکنش بانکی {} ریال مورخ {} «{}» ↔ مجموع {} ثبت دفتری ({}) = {} ریال",
                 format_number(target, false),
-                b.date.to_string(),
+                b.date,
                 b.desc,
                 idxs.len(),
                 ledger_side_label(ledger_side),
@@ -635,8 +664,8 @@ fn pass_aggregate(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w
             if let Some((s, e)) = span {
                 evidence.push(format!(
                     "بازه ثبت‌های دفتری: {} تا {} ({} روز)",
-                    JalaliDate::from_day_number(s).to_string(),
-                    JalaliDate::from_day_number(e).to_string(),
+                    JalaliDate::from_day_number(s),
+                    JalaliDate::from_day_number(e),
                     e - s
                 ));
             }
@@ -669,11 +698,7 @@ fn ledger_side_label(s: Side) -> &'static str {
 
 // ---------- ساخت نتیجه ----------
 
-fn build_result(
-    bank: &[BankTxn],
-    ledger: &[LedgerEntry],
-    w: Working,
-) -> ReconciliationResult {
+fn build_result(bank: &[BankTxn], ledger: &[LedgerEntry], w: Working) -> ReconciliationResult {
     let mut stats = Stats {
         bank_total: bank.len(),
         ledger_total: ledger.len(),

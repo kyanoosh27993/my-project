@@ -17,11 +17,23 @@ fn assert_matches_expected(result: &mghb_core::models::ReconciliationResult) {
     assert_eq!(result.stats.ref_exact, e.ref_exact, "تطبیق مرجع‌دار");
     assert_eq!(result.stats.exact, e.exact, "تطبیق دقیق");
     assert_eq!(result.stats.fuzzy, e.fuzzy, "تطبیق تقریبی");
-    assert_eq!(result.stats.amount_mismatch, e.amount_mismatch, "مغایرت مبلغ");
-    assert_eq!(result.stats.aggregate_b2l, e.aggregate_b2l, "تجمیعی بانک→دفتر");
-    assert_eq!(result.stats.aggregate_l2b, e.aggregate_l2b, "تجمیعی دفتر→بانک");
+    assert_eq!(
+        result.stats.amount_mismatch, e.amount_mismatch,
+        "مغایرت مبلغ"
+    );
+    assert_eq!(
+        result.stats.aggregate_b2l, e.aggregate_b2l,
+        "تجمیعی بانک→دفتر"
+    );
+    assert_eq!(
+        result.stats.aggregate_l2b, e.aggregate_l2b,
+        "تجمیعی دفتر→بانک"
+    );
     assert_eq!(result.stats.unmatched_bank, e.unmatched_bank, "باز بانکی");
-    assert_eq!(result.stats.unmatched_ledger, e.unmatched_ledger, "باز دفتری");
+    assert_eq!(
+        result.stats.unmatched_ledger, e.unmatched_ledger,
+        "باز دفتری"
+    );
 }
 
 #[test]
@@ -34,8 +46,16 @@ fn pdf_pdf_full_roundtrip() {
     let b = import_bank_bytes(&bank_pdf, "bank_statement.pdf").expect("واردات PDF بانک");
     let l = import_ledger_bytes(&ledger_pdf, "ledger.pdf").expect("واردات PDF دفتر");
 
-    assert_eq!(b.txns.len(), expected().bank, "تعداد تراکنش‌های استخراج‌شده از PDF");
-    assert_eq!(l.entries.len(), expected().ledger, "تعداد ثبت‌های استخراج‌شده از PDF");
+    assert_eq!(
+        b.txns.len(),
+        expected().bank,
+        "تعداد تراکنش‌های استخراج‌شده از PDF"
+    );
+    assert_eq!(
+        l.entries.len(),
+        expected().ledger,
+        "تعداد ثبت‌های استخراج‌شده از PDF"
+    );
 
     // شواهد استخراج (D19) باید فارسی و شامل جزئیات باشد
     assert!(
@@ -53,8 +73,17 @@ fn pdf_pdf_full_roundtrip() {
     assert_matches_expected(&result);
 
     // سند پیشنهادی هم باید مثل نمونه استاندارد تولید شود
-    let suggestions = mghb_core::suggest::suggest_entries(&result, &mghb_core::suggest::default_rules(), &b.txns, &l.entries);
-    assert_eq!(suggestions.len(), expected().suggestions, "تعداد سندهای پیشنهادی");
+    let suggestions = mghb_core::suggest::suggest_entries(
+        &result,
+        &mghb_core::suggest::default_rules(),
+        &b.txns,
+        &l.entries,
+    );
+    assert_eq!(
+        suggestions.len(),
+        expected().suggestions,
+        "تعداد سندهای پیشنهادی"
+    );
 }
 
 #[test]
@@ -69,7 +98,7 @@ fn pdf_bank_with_xlsx_ledger_mixed() {
     for l in &ds.ledger {
         csv.push_str(&format!(
             "{},{},{},{},{}\n",
-            l.date.to_string(),
+            l.date,
             l.doc_no.clone().unwrap_or_default(),
             l.desc,
             l.debit,
@@ -93,7 +122,7 @@ fn xlsx_bank_with_pdf_ledger_mixed() {
     for b in &ds.bank {
         csv.push_str(&format!(
             "{},{},{},{},{}\n",
-            b.date.to_string(),
+            b.date,
             b.desc,
             b.deposit,
             b.withdrawal,
@@ -115,15 +144,26 @@ fn pdf_extraction_quality_and_fields() {
     // تراکنش اول: واریز ۵٬۰۰۰٬۰۰۰ در ۱ آذر
     assert_eq!(b.txns[0].deposit, 5_000_000, "مبلغ اولین واریز");
     assert_eq!(b.txns[0].withdrawal, 0);
-    assert_eq!(b.txns[0].date.to_string(), ds.bank[0].date.to_string(), "تاریخ اولین تراکنش");
+    assert_eq!(
+        b.txns[0].date.to_string(),
+        ds.bank[0].date.to_string(),
+        "تاریخ اولین تراکنش"
+    );
     // مرجع TRN-77701 باید سالم باشد (لاتین درون جدول RTL)
-    let trn = b.txns.iter().find(|t| t.reference.as_deref() == Some("TRN-77701"));
+    let trn = b
+        .txns
+        .iter()
+        .find(|t| t.reference.as_deref() == Some("TRN-77701"));
     assert!(trn.is_some(), "مرجع TRN-77701 بازیابی نشد");
     // شرح فارسی باید شامل واژه سالم باشد
     assert!(
         b.txns.iter().any(|t| t.desc.contains("کارمزد")),
         "شرح «کارمزد» در متن استخراج‌شده نیست: {:?}",
-        b.txns.iter().map(|t| t.desc.clone()).take(5).collect::<Vec<_>>()
+        b.txns
+            .iter()
+            .map(|t| t.desc.clone())
+            .take(5)
+            .collect::<Vec<_>>()
     );
     // تاریخ‌ها همه جلالی معتبر
     assert!(b.txns.iter().all(|t| t.date.y >= 1400 && t.date.y <= 1410));
@@ -136,7 +176,10 @@ fn pdf_scanned_no_text_layer_error() {
     let err = import_bank_bytes(&doc, "scanned.pdf").unwrap_err();
     let msg = err.to_string();
     assert!(msg.contains("لایه متنی ندارد"), "پیام خطا: {msg}");
-    assert!(msg.contains("اسکن"), "پیام خطا باید راهنمای اسکن داشته باشد: {msg}");
+    assert!(
+        msg.contains("اسکن"),
+        "پیام خطا باید راهنمای اسکن داشته باشد: {msg}"
+    );
 }
 
 #[test]

@@ -19,7 +19,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     // ----- اکسل کامل -----
     ui_kit::section(ui, "اکسل کامل (xlsx)", |ui| {
-        if let Some(path) = file_row(ui, &mut app.xlsx_path, "خروجی-مغایرت‌گیری.xlsx") {
+        if let Some(path) = file_row(ui, &mut app.xlsx_path, "خروجی-مغایرت‌گیری.xlsx")
+        {
             match mghb_core::export::export_xlsx(&path, &app.project) {
                 Ok(()) => app.push_toast(
                     format!("خروجی اکسل ذخیره شد: {}", path.display()),
@@ -51,7 +52,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     // ----- HTML -----
     ui_kit::section(ui, "گزارش HTML", |ui| {
-        if let Some(path) = file_row(ui, &mut app.html_path, "گزارش-مغایرت‌گیری.html") {
+        if let Some(path) = file_row(ui, &mut app.html_path, "گزارش-مغایرت‌گیری.html")
+        {
             match mghb_core::export::write_html(&path, &app.project) {
                 Ok(()) => app.push_toast(
                     format!("گزارش HTML ذخیره شد: {}", path.display()),
@@ -65,7 +67,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     // ----- PDF -----
     ui_kit::section(ui, "گزارش PDF", |ui| {
-        if let Some(path) = file_row(ui, &mut app.pdf_path, "گزارش-مغایرت‌گیری.pdf") {
+        if let Some(path) = file_row(ui, &mut app.pdf_path, "گزارش-مغایرت‌گیری.pdf")
+        {
             match mghb_core::pdf::write_pdf(&path, &app.project) {
                 Ok(()) => app.push_toast(
                     format!("گزارش PDF ذخیره شد: {}", path.display()),

@@ -47,7 +47,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 fn bank_card(app: &mut App, ui: &mut egui::Ui) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui.button("انتخاب فایل…").clicked() {
-            if let Some(path) = ui_kit::pick_open_file("گردش حساب بانکی", &["csv", "xlsx", "xls", "pdf"]) {
+            if let Some(path) =
+                ui_kit::pick_open_file("گردش حساب بانکی", &["csv", "xlsx", "xls", "pdf"])
+            {
                 app.bank_path = path.display().to_string();
                 app.import_bank_from(&path);
             }
@@ -108,7 +110,13 @@ fn ledger_card(app: &mut App, ui: &mut egui::Ui) {
     });
     ui.add_space(4.0);
     let summary = app.ledger_summary.clone();
-    let preview: Vec<_> = app.project.ledger_entries.iter().take(10).cloned().collect();
+    let preview: Vec<_> = app
+        .project
+        .ledger_entries
+        .iter()
+        .take(10)
+        .cloned()
+        .collect();
     let rows = app.project.ledger_entries.len();
     render_summary(ui, summary.as_ref(), rows);
     render_preview_ledger(ui, &preview);
@@ -121,10 +129,7 @@ fn ledger_card(app: &mut App, ui: &mut egui::Ui) {
 fn render_summary(ui: &mut egui::Ui, summary: Option<&ImportSummary>, rows: usize) {
     let Some(s) = summary else {
         if rows > 0 {
-            ui.label(format!(
-                "تعداد ردیف‌های بارگذاری‌شده: {}",
-                ui_kit::num(rows)
-            ));
+            ui.label(format!("تعداد ردیف‌های بارگذاری‌شده: {}", ui_kit::num(rows)));
         }
         return;
     };
@@ -145,11 +150,8 @@ fn render_summary(ui: &mut egui::Ui, summary: Option<&ImportSummary>, rows: usiz
         ));
         if s.skipped_rows > 0 {
             ui.label(
-                egui::RichText::new(format!(
-                    "ردیف‌های ردشده: {}",
-                    ui_kit::num(s.skipped_rows)
-                ))
-                .color(egui::Color32::from_rgb(196, 124, 0)),
+                egui::RichText::new(format!("ردیف‌های ردشده: {}", ui_kit::num(s.skipped_rows)))
+                    .color(egui::Color32::from_rgb(196, 124, 0)),
             );
         }
     });
@@ -172,9 +174,7 @@ fn render_summary(ui: &mut egui::Ui, summary: Option<&ImportSummary>, rows: usiz
 
     if !s.warnings.is_empty() {
         ui.add_space(4.0);
-        ui.strong(
-            egui::RichText::new("هشدارها").color(egui::Color32::from_rgb(196, 124, 0)),
-        );
+        ui.strong(egui::RichText::new("هشدارها").color(egui::Color32::from_rgb(196, 124, 0)));
         for w in &s.warnings {
             ui.label(egui::RichText::new(format!("⚠ {w}")).small());
         }

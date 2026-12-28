@@ -58,10 +58,9 @@ fn jal_cal(jy: i64) -> (i64, i64, i64) {
 
 /// شماره روز جلالی → تاریخ میلادی (JDN-based)
 fn g2d(gy: i64, gm: i64, gd: i64) -> i64 {
-    let mut d = fdiv((gy + fdiv(gm - 8, 6) + 100100) * 1461, 4)
-        + fdiv(153 * fmod(gm + 9, 12) + 2, 5)
-        + gd
-        - 34840408;
+    let mut d =
+        fdiv((gy + fdiv(gm - 8, 6) + 100100) * 1461, 4) + fdiv(153 * fmod(gm + 9, 12) + 2, 5) + gd
+            - 34840408;
     d = d - fdiv(fdiv(gy + 100100 + fdiv(gm - 8, 6), 100) * 3, 4) + 752;
     d
 }
@@ -194,7 +193,15 @@ impl JalaliDate {
 
     pub fn weekday_name(&self) -> &'static str {
         // ۱ فروردین ۱۴۰۵ = شنبه → JDN مدولار
-        const NAMES: [&str; 7] = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+        const NAMES: [&str; 7] = [
+            "شنبه",
+            "یکشنبه",
+            "دوشنبه",
+            "سه‌شنبه",
+            "چهارشنبه",
+            "پنجشنبه",
+            "جمعه",
+        ];
         // JDN % 7 == 0 → شنبه (بر اساس لنگر ۱۴۰۵/۰۱/۰۱ شنبه)
         // لنگرها با تقویم میلادی راستی‌آزمایی شده‌اند: ۱۴۰۳/۰۱/۰۱ = ۲۰۲۴-۰۳-۲۰ (چهارشنبه) و
         // ۱۴۰۵/۰۱/۰۱ = ۲۰۲۶-۰۳-۲۱ (شنبه). با day_numberِ این لنگرها افست +۲ درست است
@@ -227,7 +234,7 @@ impl JalaliDate {
             return None;
         }
         let parts: Vec<&str> = t
-            .split(|c: char| c == '/' || c == '-' || c == '.' || c == ' ' || c == '_')
+            .split(['/', '-', '.', ' ', '_'])
             .filter(|p| !p.is_empty())
             .collect();
         if parts.len() != 3 {
@@ -255,10 +262,7 @@ impl JalaliDate {
         }
         let t = crate::persian::to_english_digits(s).trim().to_string();
         // میلادی ISO: yyyy-mm-dd (سال بزرگ یا با پیشوند)
-        let parts: Vec<&str> = t
-            .split(|c: char| c == '/' || c == '-')
-            .filter(|p| !p.is_empty())
-            .collect();
+        let parts: Vec<&str> = t.split(['/', '-']).filter(|p| !p.is_empty()).collect();
         if parts.len() == 3 {
             let a: i64 = parts[0].parse().ok()?;
             let b: i64 = parts[1].parse().ok()?;
@@ -354,10 +358,7 @@ mod tests {
         assert_eq!(JalaliDate::days_in_month(1405, 7), 30);
         assert_eq!(JalaliDate::days_in_month(1405, 1), 31);
         // ۳۰ اسفند ۱۴۰۳ = ۲۰ مارس ۲۰۲۵
-        assert_eq!(
-            JalaliDate::new(1403, 12, 30).to_gregorian(),
-            (2025, 3, 20)
-        );
+        assert_eq!(JalaliDate::new(1403, 12, 30).to_gregorian(), (2025, 3, 20));
     }
 
     #[test]
@@ -382,11 +383,24 @@ mod tests {
             JalaliDate::parse("۱۴۰۵/۰۹/۰۷"),
             Some(JalaliDate::new(1405, 9, 7))
         );
-        assert_eq!(JalaliDate::parse("1403-5-12"), Some(JalaliDate::new(1403, 5, 12)));
-        assert_eq!(JalaliDate::parse("1403.05.12"), Some(JalaliDate::new(1403, 5, 12)));
-        assert_eq!(JalaliDate::parse("03/5/12"), Some(JalaliDate::new(1403, 5, 12)));
+        assert_eq!(
+            JalaliDate::parse("1403-5-12"),
+            Some(JalaliDate::new(1403, 5, 12))
+        );
+        assert_eq!(
+            JalaliDate::parse("1403.05.12"),
+            Some(JalaliDate::new(1403, 5, 12))
+        );
+        assert_eq!(
+            JalaliDate::parse("03/5/12"),
+            Some(JalaliDate::new(1403, 5, 12))
+        );
         assert_eq!(JalaliDate::parse("1405/13/01"), None, "ماه نامعتبر");
-        assert_eq!(JalaliDate::parse("1404/12/30"), None, "اسفند غیرکبیسه ۳۰ روز ندارد");
+        assert_eq!(
+            JalaliDate::parse("1404/12/30"),
+            None,
+            "اسفند غیرکبیسه ۳۰ روز ندارد"
+        );
         assert_eq!(
             JalaliDate::parse_any("2026-12-28").map(|j| (j.y, j.m, j.d)),
             Some((1405, 10, 7)),

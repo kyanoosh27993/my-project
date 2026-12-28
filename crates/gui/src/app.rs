@@ -2,9 +2,9 @@
 
 use eframe::egui;
 use mghb_core::project::Project;
-use mghb_core::APP_NAME_FA;
 #[cfg(test)]
 use mghb_core::APP_NAME_EN;
+use mghb_core::APP_NAME_FA;
 
 use crate::crash;
 use crate::screens;
@@ -13,7 +13,8 @@ pub const VAZIR_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn
 pub const VAZIR_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Bold.ttf");
 /// فونت‌های مشتق‌شدهٔ «Num»: رقم ASCII → گلیف رقم فارسی (تولید با tools/make_num_fonts.py) —
 /// برای شکل‌دهی LTR گارانتی‌شدهٔ قطعه‌های عددی در موتور RTL (بخش rtl.rs).
-pub const VAZIR_NUM_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Regular-Num.ttf");
+pub const VAZIR_NUM_REGULAR: &[u8] =
+    include_bytes!("../../../assets/fonts/Vazirmatn-Regular-Num.ttf");
 pub const VAZIR_NUM_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Bold-Num.ttf");
 
 pub const FAMILY_REGULAR: &str = "Vazirmatn";
@@ -278,7 +279,10 @@ impl App {
         self.project.bank_source = "داده نمونه داخلی".to_string();
         self.project.ledger_source = "داده نمونه داخلی".to_string();
         self.run_reconciliation();
-        self.push_toast("داده نمونه بارگذاری و مغایرت‌گیری اجرا شد.", ToastKind::Success);
+        self.push_toast(
+            "داده نمونه بارگذاری و مغایرت‌گیری اجرا شد.",
+            ToastKind::Success,
+        );
     }
 
     /// بارگذاری نمونه PDF فارسی (بانک + دفتر) — تولید با krilla و واردات با موتور موج ۶.
@@ -296,8 +300,13 @@ impl App {
             mghb_core::pdf::sample_pdf::ledger_pdf(&ds),
         ) {
             (Ok(b), Ok(l)) => {
-                if std::fs::write(&bank_path, b).is_err() || std::fs::write(&ledger_path, l).is_err() {
-                    self.push_toast("نوشتن فایل نمونه PDF ممکن نشد.".to_string(), ToastKind::Error);
+                if std::fs::write(&bank_path, b).is_err()
+                    || std::fs::write(&ledger_path, l).is_err()
+                {
+                    self.push_toast(
+                        "نوشتن فایل نمونه PDF ممکن نشد.".to_string(),
+                        ToastKind::Error,
+                    );
                     return;
                 }
                 self.import_bank_from(&bank_path);
@@ -313,7 +322,7 @@ impl App {
 
     /// بارگذاری فایل گردش حساب بانکی (CSV/Excel/PDF) با استنتاج ستون‌ها.
     pub fn import_bank_from(&mut self, path: &std::path::Path) {
-        match mghb_core::import::import_bank(&path) {
+        match mghb_core::import::import_bank(path) {
             Ok(pb) => {
                 let summary = ImportSummary::from_bank(&pb);
                 let rows = summary.rows;
@@ -333,7 +342,7 @@ impl App {
 
     /// بارگذاری فایل گردش دفتر حسابداری (CSV/Excel) با استنتاج ستون‌ها.
     pub fn import_ledger_from(&mut self, path: &std::path::Path) {
-        match mghb_core::import::import_ledger(&path) {
+        match mghb_core::import::import_ledger(path) {
             Ok(pl) => {
                 let summary = ImportSummary::from_ledger(&pl);
                 let rows = summary.rows;
@@ -445,7 +454,9 @@ impl App {
         if self.crash_banner_hidden {
             return;
         }
-        let Some(report) = self.prev_crash.clone() else { return };
+        let Some(report) = self.prev_crash.clone() else {
+            return;
+        };
         egui::Panel::top("crash_report_banner").show(root, |ui| {
             egui::Frame::new()
                 .fill(egui::Color32::from_rgb(88, 18, 18))
@@ -494,16 +505,18 @@ impl App {
                         }
                         let mut shown = report.clone();
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::TOP), |ui| {
-                            egui::ScrollArea::vertical().max_height(140.0).show(ui, |ui| {
-                                ui.add(
-                                    egui::TextEdit::multiline(&mut shown)
-                                        .desired_rows(4)
-                                        .desired_width(ui.available_width())
-                                        // فونت پیش‌فرض (وزیرمتن) — Monospace گلیف فارسی ندارد
-                                        .font(egui::FontSelection::Default)
-                                        .interactive(false),
-                                );
-                            });
+                            egui::ScrollArea::vertical()
+                                .max_height(140.0)
+                                .show(ui, |ui| {
+                                    ui.add(
+                                        egui::TextEdit::multiline(&mut shown)
+                                            .desired_rows(4)
+                                            .desired_width(ui.available_width())
+                                            // فونت پیش‌فرض (وزیرمتن) — Monospace گلیف فارسی ندارد
+                                            .font(egui::FontSelection::Default)
+                                            .interactive(false),
+                                    );
+                                });
                         });
                     });
                 });
@@ -520,7 +533,10 @@ impl App {
                         .family(egui::FontFamily::Name("Vazirmatn-Bold".into())),
                 );
                 ui.separator();
-                let (nb, nl) = (self.project.bank_txns.len(), self.project.ledger_entries.len());
+                let (nb, nl) = (
+                    self.project.bank_txns.len(),
+                    self.project.ledger_entries.len(),
+                );
                 let status = if nb == 0 && nl == 0 {
                     "پروژه خالی — از «ورود داده» شروع کنید".to_string()
                 } else {
@@ -528,12 +544,20 @@ impl App {
                         "تراکنش بانکی: {} | ثبت دفتری: {} | نتیجه: {}",
                         crate::ui_kit::num(nb),
                         crate::ui_kit::num(nl),
-                        if self.project.result.is_some() { "دارد" } else { "ندارد" }
+                        if self.project.result.is_some() {
+                            "دارد"
+                        } else {
+                            "ندارد"
+                        }
                     )
                 };
                 ui.label(egui::RichText::new(status).weak());
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    let lbl = if self.dark { "تم روشن ☀" } else { "تم تاریک 🌙" };
+                    let lbl = if self.dark {
+                        "تم روشن ☀"
+                    } else {
+                        "تم تاریک 🌙"
+                    };
                     if ui.button(lbl).clicked() {
                         self.dark = !self.dark;
                     }
@@ -578,7 +602,11 @@ impl App {
                 // مقدار بی‌نهایت به Frame/Grid می‌رسد و در بیلد دیباگ NaN می‌شود.
                 let clip = ui.clip_rect();
                 let w = ui.available_width();
-                let w = if w.is_finite() && w > 0.0 { w } else { clip.width() };
+                let w = if w.is_finite() && w > 0.0 {
+                    w
+                } else {
+                    clip.width()
+                };
                 ui.set_max_width(w);
                 match self.screen {
                     Screen::Home => screens::home::show(self, ui),
@@ -664,7 +692,10 @@ pub fn install_fonts(ctx: &egui::Context) {
     );
     fonts.families.insert(
         egui::FontFamily::Name(FAMILY_NUM_REGULAR.into()),
-        vec!["VazirmatnNum-Regular".to_owned(), "Vazirmatn-Regular".to_owned()],
+        vec![
+            "VazirmatnNum-Regular".to_owned(),
+            "Vazirmatn-Regular".to_owned(),
+        ],
     );
     fonts.families.insert(
         egui::FontFamily::Name(FAMILY_NUM_BOLD.into()),
@@ -710,10 +741,7 @@ fn tweak_styles(ctx: &egui::Context) {
 // ذخیره اسکرین‌شات (PNG)
 // ---------------------------------------------------------------------------
 
-pub fn save_color_image_png(
-    img: &egui::ColorImage,
-    path: &std::path::Path,
-) -> Result<(), String> {
+pub fn save_color_image_png(img: &egui::ColorImage, path: &std::path::Path) -> Result<(), String> {
     let (w, h) = (img.width(), img.height());
     if w == 0 || h == 0 {
         return Err("ابعاد تصویر صفر است".to_string());
@@ -790,10 +818,7 @@ mod tests {
         assert!(!ds.bank.is_empty() && !ds.ledger.is_empty());
         let cfg = mghb_core::matching::MatchConfig::default();
         let res = mghb_core::matching::reconcile(&ds.bank, &ds.ledger, &cfg);
-        assert!(
-            !res.matches.is_empty(),
-            "sample data must produce matches"
-        );
+        assert!(!res.matches.is_empty(), "sample data must produce matches");
         let sug = mghb_core::suggest::suggest_entries(
             &res,
             &mghb_core::suggest::default_rules(),

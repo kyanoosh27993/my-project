@@ -89,11 +89,7 @@ pub fn stat_card(ui: &mut egui::Ui, title: &str, value: &str) {
 }
 
 /// بخش با عنوان داخل قاب
-pub fn section<R>(
-    ui: &mut egui::Ui,
-    title: &str,
-    body: impl FnOnce(&mut egui::Ui) -> R,
-) -> R {
+pub fn section<R>(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let mut ret = None;
     // در چیدمان راست‌چینِ top_down عرضِ قابل‌استفاده ممکن است بی‌نهایت شود → سقف متناهی
     let avail_w = ui.available_width();
@@ -116,9 +112,8 @@ pub fn tab_row<T: Copy + PartialEq>(ui: &mut egui::Ui, current: &mut T, tabs: &[
     ui.horizontal_wrapped(|ui| {
         for (tab, label) in tabs {
             let selected = *current == *tab;
-            let resp = ui.add(
-                egui::Button::new(egui::RichText::new(*label).size(15.0)).selected(selected),
-            );
+            let resp = ui
+                .add(egui::Button::new(egui::RichText::new(*label).size(15.0)).selected(selected));
             if resp.clicked() && !selected {
                 *current = *tab;
             }
@@ -132,7 +127,9 @@ pub fn tab_row<T: Copy + PartialEq>(ui: &mut egui::Ui, current: &mut T, tabs: &[
 
 #[cfg(not(target_os = "android"))]
 pub fn pick_open_file(filter_name: &str, exts: &[&str]) -> Option<std::path::PathBuf> {
-    rfd::FileDialog::new().add_filter(filter_name, exts).pick_file()
+    rfd::FileDialog::new()
+        .add_filter(filter_name, exts)
+        .pick_file()
 }
 
 #[cfg(not(target_os = "android"))]

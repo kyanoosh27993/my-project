@@ -64,15 +64,23 @@ fn make_samples(out: &str) -> Result<(), String> {
     {
         let ws = wb.add_worksheet();
         ws.set_right_to_left(true);
-        for (c, h) in ["تاریخ", "شرح", "واریز", "برداشت", "شماره پیگیری"].iter().enumerate() {
+        for (c, h) in ["تاریخ", "شرح", "واریز", "برداشت", "شماره پیگیری"]
+            .iter()
+            .enumerate()
+        {
             ws.write(0, c as u16, *h).map_err(|e| e.to_string())?;
-            ws.set_column_width(c as u16, 22).map_err(|e| e.to_string())?;
+            ws.set_column_width(c as u16, 22)
+                .map_err(|e| e.to_string())?;
         }
         for (r, b) in ds.bank.iter().enumerate() {
-            ws.write((r + 1) as u32, 0, b.date.to_string()).map_err(|e| e.to_string())?;
-            ws.write((r + 1) as u32, 1, &b.desc).map_err(|e| e.to_string())?;
-            ws.write((r + 1) as u32, 2, b.deposit).map_err(|e| e.to_string())?;
-            ws.write((r + 1) as u32, 3, b.withdrawal).map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 0, b.date.to_string())
+                .map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 1, &b.desc)
+                .map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 2, b.deposit)
+                .map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 3, b.withdrawal)
+                .map_err(|e| e.to_string())?;
             if let Some(rf) = &b.reference {
                 ws.write((r + 1) as u32, 4, rf).map_err(|e| e.to_string())?;
             }
@@ -85,18 +93,27 @@ fn make_samples(out: &str) -> Result<(), String> {
     {
         let ws = wb.add_worksheet();
         ws.set_right_to_left(true);
-        for (c, h) in ["تاریخ سند", "شماره سند", "شرح سند", "بدهکار", "بستانکار"].iter().enumerate() {
+        for (c, h) in ["تاریخ سند", "شماره سند", "شرح سند", "بدهکار", "بستانکار"]
+            .iter()
+            .enumerate()
+        {
             ws.write(0, c as u16, *h).map_err(|e| e.to_string())?;
-            ws.set_column_width(c as u16, 26).map_err(|e| e.to_string())?;
+            ws.set_column_width(c as u16, 26)
+                .map_err(|e| e.to_string())?;
         }
         for (r, l) in ds.ledger.iter().enumerate() {
-            ws.write((r + 1) as u32, 0, l.date.to_string()).map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 0, l.date.to_string())
+                .map_err(|e| e.to_string())?;
             if let Some(doc) = &l.doc_no {
-                ws.write((r + 1) as u32, 1, doc).map_err(|e| e.to_string())?;
+                ws.write((r + 1) as u32, 1, doc)
+                    .map_err(|e| e.to_string())?;
             }
-            ws.write((r + 1) as u32, 2, &l.desc).map_err(|e| e.to_string())?;
-            ws.write((r + 1) as u32, 3, l.debit).map_err(|e| e.to_string())?;
-            ws.write((r + 1) as u32, 4, l.credit).map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 2, &l.desc)
+                .map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 3, l.debit)
+                .map_err(|e| e.to_string())?;
+            ws.write((r + 1) as u32, 4, l.credit)
+                .map_err(|e| e.to_string())?;
         }
     }
     let ledger_xlsx = dir.join("ledger.xlsx");
@@ -107,7 +124,7 @@ fn make_samples(out: &str) -> Result<(), String> {
     for b in &ds.bank {
         csv.push_str(&format!(
             "{},{},{},{},{}\n",
-            b.date.to_string(),
+            b.date,
             b.desc,
             b.deposit,
             b.withdrawal,
@@ -131,7 +148,14 @@ fn make_samples(out: &str) -> Result<(), String> {
     std::fs::write(&ledger_pdf, pdf_bytes).map_err(|e| e.to_string())?;
 
     println!("فایل‌های نمونه ساخته شد:");
-    for p in [bank_xlsx, ledger_xlsx, bank_csv, cp1256, bank_pdf, ledger_pdf] {
+    for p in [
+        bank_xlsx,
+        ledger_xlsx,
+        bank_csv,
+        cp1256,
+        bank_pdf,
+        ledger_pdf,
+    ] {
         println!("  {}", p.display());
     }
     Ok(())
@@ -145,11 +169,27 @@ fn inspect(file: &str, kind: &str) -> Result<(), String> {
         Some(import_bank(&path).map_err(|e| e.to_string())?)
     };
     if let Some(b) = parsed_bank {
-        print_report(&b.mapping, &b.warnings, &b.encoding, &b.delimiter, &b.source_file, b.txns.len(), b.skipped_rows);
+        print_report(
+            &b.mapping,
+            &b.warnings,
+            &b.encoding,
+            &b.delimiter,
+            &b.source_file,
+            b.txns.len(),
+            b.skipped_rows,
+        );
         return Ok(());
     }
     let l = import_ledger(&path).map_err(|e| e.to_string())?;
-    print_report(&l.mapping, &l.warnings, &l.encoding, &l.delimiter, &l.source_file, l.entries.len(), l.skipped_rows);
+    print_report(
+        &l.mapping,
+        &l.warnings,
+        &l.encoding,
+        &l.delimiter,
+        &l.source_file,
+        l.entries.len(),
+        l.skipped_rows,
+    );
     Ok(())
 }
 
@@ -189,7 +229,11 @@ fn print_report(
     for r in &mapping.rationale {
         println!("  • {r}");
     }
-    println!("ردیف‌های معتبر: {} | نادیده‌شده: {}", to_persian_digits(&rows.to_string()), to_persian_digits(&skipped.to_string()));
+    println!(
+        "ردیف‌های معتبر: {} | نادیده‌شده: {}",
+        to_persian_digits(&rows.to_string()),
+        to_persian_digits(&skipped.to_string())
+    );
     if !warnings.is_empty() {
         println!("هشدارها:");
         for w in warnings {
@@ -271,7 +315,7 @@ fn run(
             "{} | {} | {} | بدهکار: {} / بستانکار: {} | {} | منبع: {}",
             s.doc_no,
             s.kind.label_fa(),
-            s.date.to_string(),
+            s.date,
             s.debit_account,
             s.credit_account,
             format_number(s.amount, true),
@@ -327,7 +371,15 @@ fn main() {
             window,
             back,
             tolerance,
-        } => run(&bank, &ledger, &out, json.as_deref(), window, back, tolerance),
+        } => run(
+            &bank,
+            &ledger,
+            &out,
+            json.as_deref(),
+            window,
+            back,
+            tolerance,
+        ),
     };
     if let Err(e) = res {
         eprintln!("خطا: {e}");

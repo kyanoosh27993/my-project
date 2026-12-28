@@ -105,10 +105,7 @@ struct PageText {
     rotated: usize,
 }
 
-fn walk_page(
-    doc: &Document,
-    page_id: lopdf::ObjectId,
-) -> Result<PageText, PdfError> {
+fn walk_page(doc: &Document, page_id: lopdf::ObjectId) -> Result<PageText, PdfError> {
     // فونت‌ها و انکودینگ‌ها (نگاشت نام فونت → انکودینگ)
     let fonts = doc
         .get_page_fonts(page_id)
@@ -140,19 +137,23 @@ fn walk_page(
     let mut font_size = 0.0f64;
     let mut positioned = true; // آیا موقعیت فعلی معتبر است؟
 
-    let mut push_text = |fragments: &mut Vec<Fragment>,
-                         bytes: &[u8],
-                         encodings: &HashMap<Vec<u8>, lopdf::Encoding>,
-                         cur_font: &Option<Vec<u8>>,
-                         x: &mut f64,
-                         y: f64,
-                         size: f64,
-                         positioned: bool,
-                         replacement: &mut usize,
-                         total: &mut usize| {
+    let push_text = |fragments: &mut Vec<Fragment>,
+                     bytes: &[u8],
+                     encodings: &HashMap<Vec<u8>, lopdf::Encoding>,
+                     cur_font: &Option<Vec<u8>>,
+                     x: &mut f64,
+                     y: f64,
+                     size: f64,
+                     positioned: bool,
+                     replacement: &mut usize,
+                     total: &mut usize| {
         let Some(fname) = cur_font else { return };
-        let Some(enc) = encodings.get(fname) else { return };
-        let Ok(text) = enc.bytes_to_string(bytes) else { return };
+        let Some(enc) = encodings.get(fname) else {
+            return;
+        };
+        let Ok(text) = enc.bytes_to_string(bytes) else {
+            return;
+        };
         if text.is_empty() {
             return;
         }
@@ -166,7 +167,12 @@ fn walk_page(
                 return;
             }
         }
-        fragments.push(Fragment { x: *x, y, size: size.max(1.0), text: text.clone() });
+        fragments.push(Fragment {
+            x: *x,
+            y,
+            size: size.max(1.0),
+            text: text.clone(),
+        });
         // پیشروی تخمینی قلم: برای رشته‌های پشت‌سرهم داخل TJ بدون جای‌گذاری مجدد
         *x += est_width(&text, size);
     };
@@ -185,7 +191,7 @@ fn walk_page(
                     cur_font = Some(n.clone());
                 }
                 let sz = match op.operands.get(1) {
-                    Some(Object::Real(r)) => *r as f64,
+                    Some(Object::Real(r)) => *r,
                     Some(Object::Integer(i)) => *i as f64,
                     _ => 0.0,
                 };
@@ -197,7 +203,7 @@ fn walk_page(
                         .operands
                         .iter()
                         .map(|o| match o {
-                            Object::Real(r) => *r as f64,
+                            Object::Real(r) => *r,
                             Object::Integer(i) => *i as f64,
                             _ => 0.0,
                         })
@@ -221,7 +227,7 @@ fn walk_page(
                         .operands
                         .iter()
                         .map(|o| match o {
-                            Object::Real(r) => *r as f64,
+                            Object::Real(r) => *r,
                             Object::Integer(i) => *i as f64,
                             _ => 0.0,
                         })
@@ -238,7 +244,7 @@ fn walk_page(
             }
             "TL" => {
                 leading = match op.operands.first() {
-                    Some(Object::Real(r)) => *r as f64,
+                    Some(Object::Real(r)) => *r,
                     Some(Object::Integer(i)) => *i as f64,
                     _ => leading,
                 };
@@ -252,8 +258,16 @@ fn walk_page(
                 if let Object::String(bytes, _) = &op.operands[0] {
                     let size = font_size * tm_d.abs().max(0.01);
                     push_text(
-                        &mut fragments, bytes, &encodings, &cur_font, &mut cur_x, cur_y, size,
-                        positioned, &mut replacement, &mut total,
+                        &mut fragments,
+                        bytes,
+                        &encodings,
+                        &cur_font,
+                        &mut cur_x,
+                        cur_y,
+                        size,
+                        positioned,
+                        &mut replacement,
+                        &mut total,
                     );
                 }
                 positioned = false;
@@ -265,13 +279,21 @@ fn walk_page(
                             Object::String(bytes, _) => {
                                 let size = font_size * tm_d.abs().max(0.01);
                                 push_text(
-                                    &mut fragments, bytes, &encodings, &cur_font, &mut cur_x,
-                                    cur_y, size, positioned, &mut replacement, &mut total,
+                                    &mut fragments,
+                                    bytes,
+                                    &encodings,
+                                    &cur_font,
+                                    &mut cur_x,
+                                    cur_y,
+                                    size,
+                                    positioned,
+                                    &mut replacement,
+                                    &mut total,
                                 );
                                 positioned = false;
                             }
                             Object::Real(r) => {
-                                let disp = -(*r as f64) / 1000.0 * font_size * tm_a.abs();
+                                let disp = -*r / 1000.0 * font_size * tm_a.abs();
                                 cur_x += disp;
                                 // جابه‌جایی بزرگ داخل آرایه TJ = شکاف ستونی → قطعه جدید
                                 if disp.abs() > 0.5 * font_size {
@@ -297,8 +319,16 @@ fn walk_page(
                 if let Object::String(bytes, _) = &op.operands[0] {
                     let size = font_size * tm_d.abs().max(0.01);
                     push_text(
-                        &mut fragments, bytes, &encodings, &cur_font, &mut cur_x, cur_y, size,
-                        true, &mut replacement, &mut total,
+                        &mut fragments,
+                        bytes,
+                        &encodings,
+                        &cur_font,
+                        &mut cur_x,
+                        cur_y,
+                        size,
+                        true,
+                        &mut replacement,
+                        &mut total,
                     );
                 }
                 positioned = false;
@@ -309,8 +339,16 @@ fn walk_page(
                 if let Some(Object::String(bytes, _)) = op.operands.get(2) {
                     let size = font_size * tm_d.abs().max(0.01);
                     push_text(
-                        &mut fragments, bytes, &encodings, &cur_font, &mut cur_x, cur_y, size,
-                        true, &mut replacement, &mut total,
+                        &mut fragments,
+                        bytes,
+                        &encodings,
+                        &cur_font,
+                        &mut cur_x,
+                        cur_y,
+                        size,
+                        true,
+                        &mut replacement,
+                        &mut total,
                     );
                 }
                 positioned = false;
@@ -319,7 +357,12 @@ fn walk_page(
         }
     }
 
-    Ok(PageText { fragments, replacement, total, rotated })
+    Ok(PageText {
+        fragments,
+        replacement,
+        total,
+        rotated,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -341,7 +384,10 @@ fn est_width(text: &str, size: f64) -> f64 {
     for c in text.chars() {
         if crate::pdf::bidi::is_rtl_char(c) {
             w += 0.42;
-        } else if c.is_ascii_digit() || c.is_ascii_alphabetic() || matches!(c, '۰'..='۹' | '٠'..='٩') {
+        } else if c.is_ascii_digit()
+            || c.is_ascii_alphabetic()
+            || matches!(c, '۰'..='۹' | '٠'..='٩')
+        {
             w += 0.55;
         } else {
             w += 0.30;
@@ -360,9 +406,7 @@ fn cluster_lines(frags: Vec<Fragment>) -> Vec<Line> {
     let mut lines: Vec<Line> = Vec::new();
     for f in sorted {
         let tol = 2.5f64.max(f.size * 0.25);
-        let idx = lines
-            .iter()
-            .position(|l| (l.y - f.y).abs() <= tol);
+        let idx = lines.iter().position(|l| (l.y - f.y).abs() <= tol);
         match idx {
             Some(i) => {
                 let center = f.x + est_width(&f.text, f.size) / 2.0;
@@ -624,7 +668,9 @@ pub fn extract_tables(bytes: &[u8]) -> Result<PdfExtract, PdfError> {
         return Err(PdfError::TooLargeMB(bytes.len() / (1024 * 1024)));
     }
     if !bytes.starts_with(b"%PDF") {
-        return Err(PdfError::Parse("فایل PDF معتبر نیست (سرآیند %PDF یافت نشد).".into()));
+        return Err(PdfError::Parse(
+            "فایل PDF معتبر نیست (سرآیند %PDF یافت نشد).".into(),
+        ));
     }
     let doc = Document::load_mem(bytes).map_err(|e| PdfError::Parse(e.to_string()))?;
     if doc.is_encrypted() || doc.was_encrypted() {
@@ -751,7 +797,11 @@ pub fn extract_tables(bytes: &[u8]) -> Result<PdfExtract, PdfError> {
             t.page_end,
             t.header.as_ref().map(|h| h.len()).unwrap_or(0),
             t.rows.len(),
-            if t.rtl { "راست‌به‌چپ" } else { "چپ‌به‌راست" },
+            if t.rtl {
+                "راست‌به‌چپ"
+            } else {
+                "چپ‌به‌راست"
+            },
             headers
         ));
     }
@@ -822,12 +872,18 @@ pub fn build_winansi_pdf(rows: &[(&str, &str, &str)]) -> Result<Vec<u8>, String>
         let dx = if first { x } else { x - prev_x };
         first = false;
         prev_x = x;
-        ops.push(Operation::new("Td", vec![Object::Integer(dx), Object::Integer(750)]));
+        ops.push(Operation::new(
+            "Td",
+            vec![Object::Integer(dx), Object::Integer(750)],
+        ));
         ops.push(Operation::new("Tj", vec![Object::string_literal(h)]));
     }
     // ردیف‌های داده با آرایه TJ و کرنینگ (تست مسیر TJ + پیشروی تخمینی)
     for (d, desc, amt) in rows {
-        ops.push(Operation::new("Td", vec![Object::Integer(-180), Object::Integer(-20)]));
+        ops.push(Operation::new(
+            "Td",
+            vec![Object::Integer(-180), Object::Integer(-20)],
+        ));
         ops.push(Operation::new(
             "TJ",
             vec![Object::Array(vec![
@@ -841,7 +897,10 @@ pub fn build_winansi_pdf(rows: &[(&str, &str, &str)]) -> Result<Vec<u8>, String>
     }
     ops.push(Operation::new("ET", vec![]));
     let content = Content { operations: ops };
-    let content_id = doc.add_object(Stream::new(dictionary! {}, content.encode().map_err(|e| e.to_string())?));
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        content.encode().map_err(|e| e.to_string())?,
+    ));
 
     let page_id = doc.add_object(dictionary! {
         "Type" => "Page",
@@ -882,7 +941,12 @@ pub fn build_differences_pdf(codes: &[u8]) -> Result<Vec<u8>, String> {
             .into_iter()
             .chain(
                 [
-                    "teharabic", "alefarabic", "meemarabic", "seenarabic", "wawarabic", "reharabic",
+                    "teharabic",
+                    "alefarabic",
+                    "meemarabic",
+                    "seenarabic",
+                    "wawarabic",
+                    "reharabic",
                 ]
                 .iter()
                 .map(|n| Object::Name(n.as_bytes().to_vec()))
@@ -912,7 +976,10 @@ pub fn build_differences_pdf(codes: &[u8]) -> Result<Vec<u8>, String> {
     ];
     let _ = &mut ops;
     let content = Content { operations: ops };
-    let content_id = doc.add_object(Stream::new(dictionary! {}, content.encode().map_err(|e| e.to_string())?));
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        content.encode().map_err(|e| e.to_string())?,
+    ));
     let page_id = doc.add_object(dictionary! {
         "Type" => "Page",
         "Parent" => pages_id,
@@ -971,7 +1038,12 @@ mod tests {
         let t = best_table(&ex).expect("table");
         assert!(t.rows.len() >= 2, "rows: {:?}", t.rows);
         // متن انگلیسی باید سالم باشد
-        let all: String = t.rows.iter().flat_map(|r| r.iter().cloned()).collect::<Vec<_>>().join(" ");
+        let all: String = t
+            .rows
+            .iter()
+            .flat_map(|r| r.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(" ");
         assert!(all.contains("POS Sale"), "all: {all}");
         assert!(all.contains("1,250,000"), "all: {all}");
     }
@@ -990,7 +1062,12 @@ mod tests {
         let pdf = build_differences_pdf(b"ABC").expect("build");
         let ex = extract_tables(&pdf).expect("extract");
         let t = best_table(&ex).expect("table");
-        let all: String = t.rows.iter().flat_map(|r| r.iter().cloned()).collect::<Vec<_>>().join(" ");
+        let all: String = t
+            .rows
+            .iter()
+            .flat_map(|r| r.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(" ");
         assert!(all.contains("مات"), "خروجی: {all:?}");
     }
 
@@ -1000,7 +1077,12 @@ mod tests {
         let pdf = build_differences_pdf(b"FED").expect("build");
         let ex = extract_tables(&pdf).expect("extract");
         let t = best_table(&ex).expect("table");
-        let all: String = t.rows.iter().flat_map(|r| r.iter().cloned()).collect::<Vec<_>>().join(" ");
+        let all: String = t
+            .rows
+            .iter()
+            .flat_map(|r| r.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(" ");
         // F=ر E=و D=س → دیداری «روس» → منطقی «سور»
         assert!(all.contains("سور"), "خروجی: {all:?}");
     }

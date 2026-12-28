@@ -57,7 +57,18 @@ fn is_ltr_letter(c: char) -> bool {
 fn is_connector(c: char) -> bool {
     matches!(
         c,
-        ',' | '.' | '/' | '\\' | '-' | ':' | '_' | '+' | '%' | '\'' | '\u{2019}' | '\u{066C}' | '\u{066B}' // ٬ ٫
+        ',' | '.'
+            | '/'
+            | '\\'
+            | '-'
+            | ':'
+            | '_'
+            | '+'
+            | '%'
+            | '\''
+            | '\u{2019}'
+            | '\u{066C}'
+            | '\u{066B}' // ٬ ٫
     )
 }
 
@@ -123,7 +134,9 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
         loop {
             // عضو‌های بعدی: اتصال‌دهنده‌های متوالی فقط وقتی بعد از آن‌ها عضو دیگری بیاید
             let conn_start = j;
-            while j < n && (is_connector(chars[j]) || (chars[j] == ' ' && is_thousand_space(&chars, j))) {
+            while j < n
+                && (is_connector(chars[j]) || (chars[j] == ' ' && is_thousand_space(&chars, j)))
+            {
                 j += 1;
             }
             if j > conn_start && j < n && (is_digit(chars[j]) || is_ltr_letter(chars[j])) {
@@ -131,7 +144,6 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
                     *f = true;
                 }
             } else {
-                j = conn_start;
                 break;
             }
             while j < n && (is_digit(chars[j]) || is_ltr_letter(chars[j])) {
@@ -153,7 +165,10 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
         }
         // پیشوند متصل: ( [ ] و علامت - + فقط اگر قبل از آن حرف نباشد
         let mut s = start;
-        while s > 0 && matches!(chars[s - 1], '(' | '[' | '{' | '-' | '+') && (s - 1 == 0 || !is_letter_any(chars[s - 2])) {
+        while s > 0
+            && matches!(chars[s - 1], '(' | '[' | '{' | '-' | '+')
+            && (s - 1 == 0 || !is_letter_any(chars[s - 2]))
+        {
             s -= 1;
             ltr[s] = true;
         }
@@ -216,12 +231,18 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
     for i in 0..n {
         let d = dirs[i].unwrap_or(base);
         if i > 0 && d != cur {
-            out.push(Segment { text: &text[byte_of[seg_start]..byte_of[i]], dir: cur });
+            out.push(Segment {
+                text: &text[byte_of[seg_start]..byte_of[i]],
+                dir: cur,
+            });
             seg_start = i;
         }
         cur = d;
     }
-    out.push(Segment { text: &text[byte_of[seg_start]..byte_of[n]], dir: cur });
+    out.push(Segment {
+        text: &text[byte_of[seg_start]..byte_of[n]],
+        dir: cur,
+    });
     out
 }
 
@@ -268,7 +289,7 @@ pub fn ascii_digits(s: &str) -> String {
             }
             _ => None,
         };
-        match d.map(|d| d as u32) {
+        match d.map(|d| d) {
             Some(d) => out.push(char::from_digit(d, 10).unwrap_or(c)),
             None => out.push(c),
         }
@@ -379,18 +400,32 @@ pub fn layout_line_offset(
         let h = galley.rect.height();
         let byte_start = seg.text.as_ptr() as usize - text.as_ptr() as usize + byte_offset;
         let byte_end = byte_start + seg.text.len();
-        runs.push(PlacedRun { galley, x, dir: seg.dir, byte_start, byte_end });
+        runs.push(PlacedRun {
+            galley,
+            x,
+            dir: seg.dir,
+            byte_start,
+            byte_end,
+        });
         x += w;
         height = height.max(h);
     }
-    LaidLine { runs, size: Vec2::new(x, height), base }
+    LaidLine {
+        runs,
+        size: Vec2::new(x, height),
+        base,
+    }
 }
 
 /// نقاشی یک خط چیده‌شده در مختصات داده‌شده (بالا-چپ خط)
 pub fn paint_line(ui: &Ui, pos: Pos2, line: &LaidLine) {
     let painter = ui.painter_at(Rect::from_min_size(pos, line.size));
     for run in &line.runs {
-        painter.galley(pos + Vec2::new(run.x, 0.0), run.galley.clone(), Color32::PLACEHOLDER);
+        painter.galley(
+            pos + Vec2::new(run.x, 0.0),
+            run.galley.clone(),
+            Color32::PLACEHOLDER,
+        );
     }
 }
 
@@ -398,7 +433,11 @@ pub fn paint_line(ui: &Ui, pos: Pos2, line: &LaidLine) {
 /// متفاوت باید [`layout_line`] با آن رنگ صدا زده شود.
 pub fn paint_line_at(painter: &egui::Painter, pos: Pos2, line: &LaidLine) {
     for run in &line.runs {
-        painter.galley(pos + Vec2::new(run.x, 0.0), run.galley.clone(), Color32::PLACEHOLDER);
+        painter.galley(
+            pos + Vec2::new(run.x, 0.0),
+            run.galley.clone(),
+            Color32::PLACEHOLDER,
+        );
     }
 }
 
@@ -408,7 +447,9 @@ pub fn measure(ctx: &egui::Context, text: &str, font_id: FontId) -> Vec2 {
         return Vec2::ZERO;
     }
     let h = ctx.fonts_mut(|f| f.row_height(&font_id));
-    layout_line(ctx, text, font_id, Color32::PLACEHOLDER).size.max(Vec2::new(0.0, h))
+    layout_line(ctx, text, font_id, Color32::PLACEHOLDER)
+        .size
+        .max(Vec2::new(0.0, h))
 }
 
 /// ویجت برچسب تک‌خطی (بدون شکست) — درست مثل `ui.label` اما با موتور RTL خودم.
@@ -420,7 +461,13 @@ pub fn label(ui: &mut Ui, text: &str, font_id: FontId, color: Color32) -> Respon
 }
 
 /// برچسب تک‌خطی با سقف عرض و «…» در صورت سرریز
-pub fn label_truncated(ui: &mut Ui, text: &str, font_id: FontId, color: Color32, max_width: f32) -> Response {
+pub fn label_truncated(
+    ui: &mut Ui,
+    text: &str,
+    font_id: FontId,
+    color: Color32,
+    max_width: f32,
+) -> Response {
     let h = ctx_row_height(ui.ctx(), &font_id);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(max_width, h), Sense::hover());
     let line = layout_line(ui.ctx(), text, font_id.clone(), color);
@@ -443,12 +490,24 @@ pub fn label_truncated(ui: &mut Ui, text: &str, font_id: FontId, color: Color32,
         }
         let painter = ui.painter_at(rect);
         for run in &line.runs[..visible] {
-            painter.galley(rect.min + Vec2::new(run.x, 0.0), run.galley.clone(), Color32::PLACEHOLDER);
+            painter.galley(
+                rect.min + Vec2::new(run.x, 0.0),
+                run.galley.clone(),
+                Color32::PLACEHOLDER,
+            );
         }
         // «…» در سمت پایان بصری (چپ برای RTL، راست برای LTR)
-        let ex = if line.base == Dir::Rtl { max_width - ell.width() } else { x };
+        let ex = if line.base == Dir::Rtl {
+            max_width - ell.width()
+        } else {
+            x
+        };
         for r in &ell.runs {
-            painter.galley(rect.min + Vec2::new(ex + r.x, 0.0), r.galley.clone(), Color32::PLACEHOLDER);
+            painter.galley(
+                rect.min + Vec2::new(ex + r.x, 0.0),
+                r.galley.clone(),
+                Color32::PLACEHOLDER,
+            );
         }
     }
     resp
@@ -535,7 +594,9 @@ pub fn wrap(
     for &(bstart, w) in &ws {
         let line_w = measure(ctx, w, font_id.clone()).x;
         if cur_width + line_w > max_width && cur_end > cur_start {
-            push_line(ctx, text, &font_id, color, cur_start, cur_end, row_h, &mut out);
+            push_line(
+                ctx, text, &font_id, color, cur_start, cur_end, row_h, &mut out,
+            );
             cur_start = bstart;
             cur_width = 0.0;
         }
@@ -543,7 +604,9 @@ pub fn wrap(
         cur_width += line_w;
     }
     if cur_end > cur_start {
-        push_line(ctx, text, &font_id, color, cur_start, cur_end, row_h, &mut out);
+        push_line(
+            ctx, text, &font_id, color, cur_start, cur_end, row_h, &mut out,
+        );
     }
     out
 }
@@ -571,7 +634,8 @@ pub fn label_wrapped_width(
     let lines = wrap(ui.ctx(), text, font_id.clone(), color, max_width);
     let row_h = ctx_row_height(ui.ctx(), &font_id);
     let n = lines.len().max(1);
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(max_width, row_h * n as f32), Sense::hover());
+    let (rect, resp) =
+        ui.allocate_exact_size(Vec2::new(max_width, row_h * n as f32), Sense::hover());
     let painter = ui.painter_at(rect);
     for (i, (_, line)) in lines.iter().enumerate() {
         let y = rect.top() + row_h * i as f32;
@@ -594,7 +658,10 @@ mod tests {
     use super::*;
 
     fn seg_strs(text: &str) -> Vec<(Dir, String)> {
-        segments(text).into_iter().map(|s| (s.dir, s.text.to_string())).collect()
+        segments(text)
+            .into_iter()
+            .map(|s| (s.dir, s.text.to_string()))
+            .collect()
     }
 
     #[test]
@@ -628,9 +695,15 @@ mod tests {
 
     #[test]
     fn date_is_one_ltr_unit() {
-        assert_eq!(seg_strs("۱۴۰۳/۰۵/۱۲"), vec![(Dir::Ltr, "۱۴۰۳/۰۵/۱۲".into())]);
+        assert_eq!(
+            seg_strs("۱۴۰۳/۰۵/۱۲"),
+            vec![(Dir::Ltr, "۱۴۰۳/۰۵/۱۲".into())]
+        );
         assert_eq!(seg_strs("1403-5-12"), vec![(Dir::Ltr, "1403-5-12".into())]);
-        assert_eq!(seg_strs("2024-08-12T10:30:00"), vec![(Dir::Ltr, "2024-08-12T10:30:00".into())]);
+        assert_eq!(
+            seg_strs("2024-08-12T10:30:00"),
+            vec![(Dir::Ltr, "2024-08-12T10:30:00".into())]
+        );
     }
 
     #[test]
@@ -648,17 +721,29 @@ mod tests {
 
     #[test]
     fn neutral_between_arabic_words_stays_rtl() {
-        assert_eq!(seg_strs("حساب-جاری (مسدود)"), vec![(Dir::Rtl, "حساب-جاری (مسدود)".into())]);
-        assert_eq!(seg_strs("واریز، برداشت"), vec![(Dir::Rtl, "واریز، برداشت".into())]);
+        assert_eq!(
+            seg_strs("حساب-جاری (مسدود)"),
+            vec![(Dir::Rtl, "حساب-جاری (مسدود)".into())]
+        );
+        assert_eq!(
+            seg_strs("واریز، برداشت"),
+            vec![(Dir::Rtl, "واریز، برداشت".into())]
+        );
     }
 
     #[test]
     fn attached_signs_and_brackets_join_number() {
         assert_eq!(seg_strs("(۵۰۰,۰۰۰)"), vec![(Dir::Ltr, "(۵۰۰,۰۰۰)".into())]);
         assert_eq!(seg_strs("-۲۵۰٬۰۰۰"), vec![(Dir::Ltr, "-۲۵۰٬۰۰۰".into())]);
-        assert_eq!(seg_strs("پوشش ۹۵٪"), vec![(Dir::Rtl, "پوشش ".into()), (Dir::Ltr, "۹۵٪".into())]);
+        assert_eq!(
+            seg_strs("پوشش ۹۵٪"),
+            vec![(Dir::Rtl, "پوشش ".into()), (Dir::Ltr, "۹۵٪".into())]
+        );
         // علامت منفی بین دو حرف فارسی جداکنندهٔ عدد نیست
-        assert_eq!(seg_strs("مبلغ-۵۰۰"), vec![(Dir::Rtl, "مبلغ-".into()), (Dir::Ltr, "۵۰۰".into())]);
+        assert_eq!(
+            seg_strs("مبلغ-۵۰۰"),
+            vec![(Dir::Rtl, "مبلغ-".into()), (Dir::Ltr, "۵۰۰".into())]
+        );
     }
 
     #[test]
@@ -666,7 +751,12 @@ mod tests {
         assert_eq!(seg_strs("۴ ۰۰۰ ۰۰۰"), vec![(Dir::Ltr, "۴ ۰۰۰ ۰۰۰".into())]);
         assert_eq!(
             seg_strs("در ۱۲ تا ۱۵۰۰"),
-            vec![(Dir::Rtl, "در ".into()), (Dir::Ltr, "۱۲".into()), (Dir::Rtl, " تا ".into()), (Dir::Ltr, "۱۵۰۰".into())]
+            vec![
+                (Dir::Rtl, "در ".into()),
+                (Dir::Ltr, "۱۲".into()),
+                (Dir::Rtl, " تا ".into()),
+                (Dir::Ltr, "۱۵۰۰".into())
+            ]
         );
     }
 
@@ -693,6 +783,9 @@ mod tests {
     #[test]
     fn words_keep_trailing_spaces() {
         assert_eq!(words("a b  c "), vec![(0, "a "), (2, "b  "), (5, "c ")]);
-        assert_eq!(words("واریز ۵۰۰ ریال"), vec![(0, "واریز "), (11, "۵۰۰ "), (18, "ریال")]);
+        assert_eq!(
+            words("واریز ۵۰۰ ریال"),
+            vec![(0, "واریز "), (11, "۵۰۰ "), (18, "ریال")]
+        );
     }
 }

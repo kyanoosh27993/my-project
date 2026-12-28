@@ -120,9 +120,32 @@ const SYN_DESC: &[&str] = &[
     "desc",
     "narration",
 ];
-const SYN_DEPOSIT: &[&str] = &["بستانکار", "واریز", "اعتبار", "واریزی", "مبلغ واریز", "credit", "deposit"];
-const SYN_WITHDRAWAL: &[&str] = &["بدهکار", "برداشت", "بدهی", "برداشتی", "مبلغ برداشت", "debit", "withdrawal"];
-const SYN_AMOUNT: &[&str] = &["مبلغ", "مبلغ تراکنش", "مبلغ سند", "مبلغ ریال", "amount", "value"];
+const SYN_DEPOSIT: &[&str] = &[
+    "بستانکار",
+    "واریز",
+    "اعتبار",
+    "واریزی",
+    "مبلغ واریز",
+    "credit",
+    "deposit",
+];
+const SYN_WITHDRAWAL: &[&str] = &[
+    "بدهکار",
+    "برداشت",
+    "بدهی",
+    "برداشتی",
+    "مبلغ برداشت",
+    "debit",
+    "withdrawal",
+];
+const SYN_AMOUNT: &[&str] = &[
+    "مبلغ",
+    "مبلغ تراکنش",
+    "مبلغ سند",
+    "مبلغ ریال",
+    "amount",
+    "value",
+];
 const SYN_DIRECTION: &[&str] = &["نوع", "نوع تراکنش", "نوع سند", "نوع عملیات", "جهت", "type"];
 const SYN_REF: &[&str] = &[
     "شماره پیگیری",
@@ -153,8 +176,16 @@ fn header_match(header: &str, syns: &[&str]) -> bool {
 /// شمار سلول‌های منطبق با کلیدواژه‌های مالی — تشخیص خط سرستون (مشترک با استخراج PDF)
 pub(crate) fn header_line_hits(cells: &[String]) -> usize {
     const ALL: [&[&str]; 10] = [
-        SYN_DATE, SYN_DESC, SYN_DEPOSIT, SYN_WITHDRAWAL, SYN_AMOUNT, SYN_DIRECTION, SYN_REF,
-        SYN_DOC, SYN_BALANCE, SYN_ACCOUNT,
+        SYN_DATE,
+        SYN_DESC,
+        SYN_DEPOSIT,
+        SYN_WITHDRAWAL,
+        SYN_AMOUNT,
+        SYN_DIRECTION,
+        SYN_REF,
+        SYN_DOC,
+        SYN_BALANCE,
+        SYN_ACCOUNT,
     ];
     cells
         .iter()
@@ -196,7 +227,10 @@ fn fmt_float(f: f64) -> String {
     }
 }
 
-fn read_raw_from_bytes(bytes: &[u8], filename: &str) -> Result<(RawTable, Option<Encoding>, Option<char>, Vec<String>), ImportError> {
+fn read_raw_from_bytes(
+    bytes: &[u8],
+    filename: &str,
+) -> Result<(RawTable, Option<Encoding>, Option<char>, Vec<String>), ImportError> {
     let ext = Path::new(filename)
         .extension()
         .and_then(|e| e.to_str())
@@ -205,7 +239,8 @@ fn read_raw_from_bytes(bytes: &[u8], filename: &str) -> Result<(RawTable, Option
     match ext.as_str() {
         "pdf" => {
             // استخراج جدول از PDF (مصوبات D13/D14) — همان قرارداد RawTable CSV/Excel
-            let ex = crate::pdf::extract::extract_tables(bytes).map_err(|e| ImportError::Pdf(e.to_string()))?;
+            let ex = crate::pdf::extract::extract_tables(bytes)
+                .map_err(|e| ImportError::Pdf(e.to_string()))?;
             let t = crate::pdf::extract::best_table(&ex).ok_or(ImportError::NoData)?;
             let mut rows = Vec::new();
             if let Some(h) = &t.header {
@@ -253,7 +288,7 @@ fn read_raw_from_bytes(bytes: &[u8], filename: &str) -> Result<(RawTable, Option
             let mut rows = Vec::new();
             for rec in rdr.records() {
                 let rec = rec.map_err(|e| ImportError::Io(format!("CSV: {e}")))?;
-                let mut r: Vec<String> = rec.iter().map(|s| s.to_string()).collect();
+                let r: Vec<String> = rec.iter().map(|s| s.to_string()).collect();
                 if r.iter().all(|c| c.trim().is_empty()) {
                     continue;
                 }
@@ -267,11 +302,16 @@ fn read_raw_from_bytes(bytes: &[u8], filename: &str) -> Result<(RawTable, Option
     }
 }
 
-pub fn read_raw_bytes(bytes: &[u8], filename: &str) -> Result<(RawTable, Option<Encoding>, Option<char>, Vec<String>), ImportError> {
+pub fn read_raw_bytes(
+    bytes: &[u8],
+    filename: &str,
+) -> Result<(RawTable, Option<Encoding>, Option<char>, Vec<String>), ImportError> {
     read_raw_from_bytes(bytes, filename)
 }
 
-pub fn read_raw(path: &Path) -> Result<(RawTable, Option<Encoding>, Option<char>, Vec<String>), ImportError> {
+pub fn read_raw(
+    path: &Path,
+) -> Result<(RawTable, Option<Encoding>, Option<char>, Vec<String>), ImportError> {
     let bytes = std::fs::read(path)?;
     let name = path
         .file_name()
@@ -292,6 +332,7 @@ struct ContentScores {
 
 fn content_scores(table: &RawTable, start_row: usize, col: usize) -> ContentScores {
     let mut date_hits = 0usize;
+    let mut date_hits_f = 0f32;
     let mut amount_hits = 0usize;
     let mut text_len_sum = 0usize;
     let mut persian_sum = 0.0f32;
@@ -303,10 +344,18 @@ fn content_scores(table: &RawTable, start_row: usize, col: usize) -> ContentScor
             continue;
         }
         checked += 1;
-        if JalaliDate::parse_any(c).is_some() {
-            date_hits += 1;
+        // پارسرهای هوشمند (موج ۲): همهٔ فرمت‌ها؛ عدد خالصِ سریال‌مانند فقط با وزن نیم‌شمار
+        match crate::dates::parse_one(c) {
+            p if p.date.is_some() => {
+                if p.style == Some(crate::dates::DateStyle::ExcelSerial) {
+                    date_hits_f += 0.4;
+                } else {
+                    date_hits += 1;
+                }
+            }
+            _ => {}
         }
-        if parse_amount(c).is_some() {
+        if crate::amounts::parse_one(c).value.is_some() {
             amount_hits += 1;
         }
         if !c.chars().any(|ch| ch.is_ascii_digit()) && persian_ratio(c) > 0.5 {
@@ -324,7 +373,7 @@ fn content_scores(table: &RawTable, start_row: usize, col: usize) -> ContentScor
     }
     let checked_f = checked as f32;
     ContentScores {
-        date_like: date_hits as f32 / checked_f,
+        date_like: (date_hits as f32 + date_hits_f) / checked_f,
         amount_like: amount_hits as f32 / checked_f,
         persian_text: {
             let avg_len = text_len_sum as f32 / checked_f;
@@ -342,10 +391,17 @@ fn find_header_row(table: &RawTable) -> Option<(usize, Vec<String>)> {
         let hits: usize = (0..width)
             .filter(|c| {
                 let cell = table.cell(r, *c);
-                SYN_DATE.iter().chain(SYN_DESC.iter()).chain(SYN_DEPOSIT.iter())
-                    .chain(SYN_WITHDRAWAL.iter()).chain(SYN_AMOUNT.iter())
-                    .chain(SYN_DIRECTION.iter()).chain(SYN_REF.iter())
-                    .chain(SYN_DOC.iter()).chain(SYN_BALANCE.iter()).chain(SYN_ACCOUNT.iter())
+                SYN_DATE
+                    .iter()
+                    .chain(SYN_DESC.iter())
+                    .chain(SYN_DEPOSIT.iter())
+                    .chain(SYN_WITHDRAWAL.iter())
+                    .chain(SYN_AMOUNT.iter())
+                    .chain(SYN_DIRECTION.iter())
+                    .chain(SYN_REF.iter())
+                    .chain(SYN_DOC.iter())
+                    .chain(SYN_BALANCE.iter())
+                    .chain(SYN_ACCOUNT.iter())
                     .any(|s| header_match(cell, &[*s]))
             })
             .count();
@@ -402,7 +458,7 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
         best.map(|(c, _)| c)
     };
 
-    let mut note = |map: &mut ColumnMapping, msg: String| {
+    let note = |map: &mut ColumnMapping, msg: String| {
         map.rationale.push(msg);
     };
 
@@ -490,10 +546,7 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
         if let Some(c) = argmax(&taken, &|s| s.ref_like, 0.6) {
             map.doc_no = Some(c);
             taken[c] = true;
-            note(
-                &mut map,
-                format!("ستون {} ← «شماره سند» از محتوا", c + 1),
-            );
+            note(&mut map, format!("ستون {} ← «شماره سند» از محتوا", c + 1));
         }
     }
 
@@ -513,9 +566,20 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
                     continue;
                 }
                 nonempty += 1;
-                if ["بدهکار", "بستانکار", "د", "ب", "dr", "cr", "برداشت", "واریز", "debet", "credit"]
-                    .iter()
-                    .any(|k| v == *k)
+                if [
+                    "بدهکار",
+                    "بستانکار",
+                    "د",
+                    "ب",
+                    "dr",
+                    "cr",
+                    "برداشت",
+                    "واریز",
+                    "debet",
+                    "credit",
+                ]
+                .iter()
+                .any(|k| v == *k)
                 {
                     hits += 1;
                 }
@@ -536,8 +600,8 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
     }
 
     // ۶) مبالغ: دو ستون (بستانکار/واریز + بدهکار/برداشت) یا ستون واحد + جهت
-    let mut dep_h = header_col_for(&headers, SYN_DEPOSIT, &taken);
-    let mut wdr_h = header_col_for(&headers, SYN_WITHDRAWAL, &taken);
+    let dep_h = header_col_for(&headers, SYN_DEPOSIT, &taken);
+    let wdr_h = header_col_for(&headers, SYN_WITHDRAWAL, &taken);
     let amt_h = header_col_for(&headers, SYN_AMOUNT, &taken);
     if dep_h.is_some() && wdr_h.is_some() && dep_h != wdr_h {
         map.deposit = dep_h;
@@ -593,26 +657,20 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
                         map.deposit.unwrap() + 1,
                         map.withdrawal.unwrap() + 1
                     );
-                    note(
-                        &mut map,
-                        msg,
-                    );
+                    note(&mut map, msg);
                 }
             }
             if map.deposit.is_none() {
                 // بدون مانده: رأی‌گیری کلیدواژه‌ای از شرح‌ها (استنتاج از محتوا)
                 const DEP_HINTS: [&str; 4] = ["واریز", "دریافت", "وصول", "بستانکار"];
-                const WDR_HINTS: [&str; 6] = ["برداشت", "پرداخت", "بدهکار", "خرید", "هزینه", "کارمزد"];
+                const WDR_HINTS: [&str; 6] =
+                    ["برداشت", "پرداخت", "بدهکار", "خرید", "هزینه", "کارمزد"];
                 let mut score_a_dep = 0i32;
                 let mut score_b_dep = 0i32;
                 for r in data_start..table.rows.len() {
                     let d = normalize_text(table.cell(r, map.desc.unwrap_or(0))).to_lowercase();
-                    let va = parse_amount(table.cell(r, a))
-                        .map(|(v, _)| v)
-                        .unwrap_or(0);
-                    let vb = parse_amount(table.cell(r, b))
-                        .map(|(v, _)| v)
-                        .unwrap_or(0);
+                    let va = parse_amount(table.cell(r, a)).map(|(v, _)| v).unwrap_or(0);
+                    let vb = parse_amount(table.cell(r, b)).map(|(v, _)| v).unwrap_or(0);
                     let dep_hit = DEP_HINTS.iter().any(|k| d.contains(k)) as i32;
                     let wdr_hit = WDR_HINTS.iter().any(|k| d.contains(k)) as i32;
                     if va > 0 && vb == 0 {
@@ -652,10 +710,7 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
                     c + 1,
                     map.direction.unwrap() + 1
                 );
-                note(
-                    &mut map,
-                    msg,
-                );
+                note(&mut map, msg);
             } else {
                 // جهت از علامت عدد
                 map.confidence -= 0.1;
@@ -668,8 +723,6 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
                 );
             }
         }
-        dep_h = None;
-        wdr_h = None;
     }
 
     // ۷) کد حساب
@@ -693,10 +746,7 @@ pub fn detect_mapping(table: &RawTable, kind: SourceKind) -> ColumnMapping {
         map.deposit.is_some() || map.withdrawal.is_some() || map.single_amount.is_some(),
         0.9,
     );
-    add(
-        !(map.deposit.is_some() ^ map.withdrawal.is_some()),
-        0.7,
-    );
+    add(!(map.deposit.is_some() ^ map.withdrawal.is_some()), 0.7);
     map.confidence = map.confidence.clamp(-1.0, 0.0) + (sum / parts.max(1.0)).min(1.0);
     map.confidence = map.confidence.clamp(0.0, 1.0);
     map
@@ -726,7 +776,8 @@ pub fn import_bank_bytes(bytes: &[u8], filename: &str) -> Result<ParsedBank, Imp
     let data_start = mapping.header_row.map(|r| r + 1).unwrap_or(0);
     for r in data_start..table.rows.len() {
         let get = |c: Option<usize>| -> String {
-            c.map(|c| table.cell(r, c).trim().to_string()).unwrap_or_default()
+            c.map(|c| table.cell(r, c).trim().to_string())
+                .unwrap_or_default()
         };
         let date = get(mapping.date);
         let Some(date) = JalaliDate::parse_any(&date) else {
@@ -741,14 +792,35 @@ pub fn import_bank_bytes(bytes: &[u8], filename: &str) -> Result<ParsedBank, Imp
         let mut withdrawal = 0i64;
         let mut row_warnings = Vec::new();
         if let (Some(d), Some(w)) = (mapping.deposit, mapping.withdrawal) {
-            deposit = parse_amount(&get(Some(d))).map(|(v, w)| { row_warnings.extend(w); v }).unwrap_or(0);
-            withdrawal = parse_amount(&get(Some(w))).map(|(v, w)| { row_warnings.extend(w); v }).unwrap_or(0);
+            deposit = parse_amount(&get(Some(d)))
+                .map(|(v, w)| {
+                    row_warnings.extend(w);
+                    v
+                })
+                .unwrap_or(0);
+            withdrawal = parse_amount(&get(Some(w)))
+                .map(|(v, w)| {
+                    row_warnings.extend(w);
+                    v
+                })
+                .unwrap_or(0);
         } else if let (Some(a), Some(dir)) = (mapping.single_amount, mapping.direction) {
-            let amount = parse_amount(&get(Some(a))).map(|(v, w)| { row_warnings.extend(w); v }).unwrap_or(0);
+            let amount = parse_amount(&get(Some(a)))
+                .map(|(v, w)| {
+                    row_warnings.extend(w);
+                    v
+                })
+                .unwrap_or(0);
             let d = normalize_text(&get(Some(dir))).to_lowercase();
-            if ["بدهکار", "د", "برداشت", "dr", "debet", "withdrawal"].iter().any(|k| d == *k) {
+            if ["بدهکار", "د", "برداشت", "dr", "debet", "withdrawal"]
+                .iter()
+                .any(|k| d == *k)
+            {
                 withdrawal = amount.max(0);
-            } else if ["بستانکار", "ب", "واریز", "cr", "credit", "deposit"].iter().any(|k| d == *k) {
+            } else if ["بستانکار", "ب", "واریز", "cr", "credit", "deposit"]
+                .iter()
+                .any(|k| d == *k)
+            {
                 deposit = amount.max(0);
             } else if amount < 0 {
                 withdrawal = -amount;
@@ -756,7 +828,12 @@ pub fn import_bank_bytes(bytes: &[u8], filename: &str) -> Result<ParsedBank, Imp
                 deposit = amount;
             }
         } else if let Some(a) = mapping.single_amount {
-            let amount = parse_amount(&get(Some(a))).map(|(v, w)| { row_warnings.extend(w); v }).unwrap_or(0);
+            let amount = parse_amount(&get(Some(a)))
+                .map(|(v, w)| {
+                    row_warnings.extend(w);
+                    v
+                })
+                .unwrap_or(0);
             if amount < 0 {
                 withdrawal = -amount;
             } else {
@@ -826,7 +903,8 @@ pub fn import_ledger_bytes(bytes: &[u8], filename: &str) -> Result<ParsedLedger,
     let data_start = mapping.header_row.map(|r| r + 1).unwrap_or(0);
     for r in data_start..table.rows.len() {
         let get = |c: Option<usize>| -> String {
-            c.map(|c| table.cell(r, c).trim().to_string()).unwrap_or_default()
+            c.map(|c| table.cell(r, c).trim().to_string())
+                .unwrap_or_default()
         };
         let date = get(mapping.date);
         let Some(date) = JalaliDate::parse_any(&date) else {
@@ -841,8 +919,13 @@ pub fn import_ledger_bytes(bytes: &[u8], filename: &str) -> Result<ParsedLedger,
         let mut credit = 0i64;
         let mut row_warnings = Vec::new();
         let mut parse_amt = |c: Option<usize>| -> i64 {
-            c.and_then(|c| parse_amount(&get(Some(c))).map(|(v, w)| { row_warnings.extend(w); v }))
-                .unwrap_or(0)
+            c.and_then(|c| {
+                parse_amount(&get(Some(c))).map(|(v, w)| {
+                    row_warnings.extend(w);
+                    v
+                })
+            })
+            .unwrap_or(0)
         };
         if let Some(d) = mapping.credit_or_debit() {
             // ستون «بدهکار» (در دفتر، همان نقش برداشت بانک را دارد)
@@ -887,7 +970,11 @@ pub fn import_ledger_bytes(bytes: &[u8], filename: &str) -> Result<ParsedLedger,
             credit,
             account: {
                 let a = get(mapping.account);
-                if a.is_empty() { None } else { Some(a) }
+                if a.is_empty() {
+                    None
+                } else {
+                    Some(a)
+                }
             },
             warnings: row_warnings,
         });

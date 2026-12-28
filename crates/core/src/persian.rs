@@ -90,7 +90,10 @@ pub fn parse_amount(s: &str) -> Option<(i64, Vec<String>)> {
             .replace("toman", "")
             .replace("tomans", "");
     }
-    body = body.replace("ریال", "").replace("rial", "").replace("rount", "");
+    body = body
+        .replace("ریال", "")
+        .replace("rial", "")
+        .replace("rount", "");
     if body.contains('(') && body.contains(')') {
         negative = true;
         body = body.replace(['(', ')'], "");
@@ -164,11 +167,7 @@ pub fn format_number(v: i64, persian: bool) -> String {
         }
         grouped.push(ch);
     }
-    let out = if neg {
-        format!("({grouped})")
-    } else {
-        grouped
-    };
+    let out = if neg { format!("({grouped})") } else { grouped };
     if persian {
         let out = to_persian_digits(&out);
         out.replace(',', "٬")

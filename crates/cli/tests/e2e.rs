@@ -18,7 +18,11 @@ fn test_e2e_make_samples_and_run() {
         .args(["make-samples", "--out", samples.to_str().unwrap()])
         .output()
         .expect("اجرای make-samples");
-    assert!(r.status.success(), "make-samples شکست خورد: {}", String::from_utf8_lossy(&r.stderr));
+    assert!(
+        r.status.success(),
+        "make-samples شکست خورد: {}",
+        String::from_utf8_lossy(&r.stderr)
+    );
     let bank_xlsx = samples.join("bank_statement.xlsx");
     let ledger_xlsx = samples.join("ledger.xlsx");
     let bank_csv = samples.join("bank_statement.csv");
@@ -41,9 +45,16 @@ fn test_e2e_make_samples_and_run() {
         .output()
         .expect("اجرای run");
     let stdout = String::from_utf8_lossy(&r.stdout).into_owned();
-    assert!(r.status.success(), "run شکست خورد: {}", String::from_utf8_lossy(&r.stderr));
+    assert!(
+        r.status.success(),
+        "run شکست خورد: {}",
+        String::from_utf8_lossy(&r.stderr)
+    );
     assert!(stdout.contains("گزارش مغایرت‌گیری هوشمند بانکی"));
-    assert!(stdout.contains("ثبت تجمیعی"), "خروجی باید تجمیعی را نشان دهد:\n{stdout}");
+    assert!(
+        stdout.contains("ثبت تجمیعی"),
+        "خروجی باید تجمیعی را نشان دهد:\n{stdout}"
+    );
     assert!(stdout.contains("سندهای پیشنهادی"));
 
     // ۳) خروجی‌ها
@@ -58,7 +69,11 @@ fn test_e2e_make_samples_and_run() {
     ] {
         let p = out.join(f);
         assert!(p.exists(), "خروجی ساخته نشد: {}", p.display());
-        assert!(std::fs::metadata(&p).unwrap().len() > 100, "خروجی خالی است: {}", p.display());
+        assert!(
+            std::fs::metadata(&p).unwrap().len() > 100,
+            "خروجی خالی است: {}",
+            p.display()
+        );
     }
     let html = std::fs::read_to_string(out.join("report.html")).unwrap();
     assert!(html.contains("dir=\"rtl\""));
@@ -107,7 +122,11 @@ fn test_e2e_pdf_inputs_all_combinations() {
         .args(["make-samples", "--out", samples.to_str().unwrap()])
         .output()
         .expect("make-samples");
-    assert!(r.status.success(), "make-samples: {}", String::from_utf8_lossy(&r.stderr));
+    assert!(
+        r.status.success(),
+        "make-samples: {}",
+        String::from_utf8_lossy(&r.stderr)
+    );
     let bank_pdf = samples.join("bank_statement.pdf");
     let ledger_pdf = samples.join("ledger.pdf");
     let ledger_xlsx = samples.join("ledger.xlsx");
@@ -144,10 +163,19 @@ fn test_e2e_pdf_inputs_all_combinations() {
             "ترکیب {i} شکست خورد: {}",
             String::from_utf8_lossy(&r.stderr)
         );
-        assert!(stdout.contains("۴۷ تراکنش"), "ترکیب {i}: تعداد تراکنش:\n{stdout}");
+        assert!(
+            stdout.contains("۴۷ تراکنش"),
+            "ترکیب {i}: تعداد تراکنش:\n{stdout}"
+        );
         assert!(stdout.contains("۳۴ ثبت"), "ترکیب {i}: تعداد ثبت:\n{stdout}");
-        assert!(stdout.contains("ثبت تجمیعی"), "ترکیب {i}: تجمیعی:\n{stdout}");
-        assert!(stdout.contains("سندهای پیشنهادی"), "ترکیب {i}: سند پیشنهادی:\n{stdout}");
+        assert!(
+            stdout.contains("ثبت تجمیعی"),
+            "ترکیب {i}: تجمیعی:\n{stdout}"
+        );
+        assert!(
+            stdout.contains("سندهای پیشنهادی"),
+            "ترکیب {i}: سند پیشنهادی:\n{stdout}"
+        );
         assert!(
             stdout.contains("حکم کیفیت استخراج"),
             "ترکیب {i}: شواهد PDF در خروجی نیست:\n{stdout}"
@@ -165,7 +193,10 @@ fn test_e2e_pdf_inputs_all_combinations() {
         .expect("inspect");
     let stdout = String::from_utf8_lossy(&r.stdout).into_owned();
     assert!(r.status.success());
-    assert!(stdout.contains("PDF"), "inspect باید منبع PDF را نشان دهد:\n{stdout}");
+    assert!(
+        stdout.contains("PDF"),
+        "inspect باید منبع PDF را نشان دهد:\n{stdout}"
+    );
     assert!(stdout.contains("۴۷"), "inspect تعداد ردیف:\n{stdout}");
 
     let _ = std::fs::remove_dir_all(&tmp);

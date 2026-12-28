@@ -28,27 +28,57 @@ fn cases() -> Vec<(&'static str, String)> {
         ];
     }
     vec![
-    ("A amount+rial (U+066C)", format!("جمع واریز: {} ریال", persian::format_number(5_000_000, true))),
-    ("B amount+rial (ascii comma)", format!("جمع واریز: {} ریال", persian::format_number(5_000_000, false).replace(',', ","))),
-    ("C amount alone (U+066C)", persian::format_number(5_000_000, true)),
-    ("D rial before amount", format!("ریال {}", persian::format_number(29_500_000, true))),
-    ("E date alone", "۱۴۰۳/۰۵/۱۲".to_string()),
-    ("F date with label", "تاریخ: ۱۴۰۳/۰۵/۱۲".to_string()),
-    ("G mixed digits date", "۱۴۰۳-05-12".to_string()),
-    ("H iso date", "2024-08-12".to_string()),
-    ("I desc with number", "واریز کارتخوان ۱۲۳۴۵۶ شعبه ۳".to_string()),
-    ("J paren amount", "(۵۰۰,۰۰۰)".to_string()),
-    ("K decimal", "۱٬۲۵۰٫۵۰".to_string()),
-    ("L percent", "پوشش: ۹۵٪".to_string()),
-    ("M latin+ref", "ABC123 واریز".to_string()),
-    ("N zwnj", "برنامهٔ مغایرت‌گیری هوشمند بانکی".to_string()),
-    ("O english", "Smart Bank Reconciliation v2.1".to_string()),
-    ("P mixed sentence", "واریز از حساب 5897 به بانک ملت".to_string()),
-    ("Q negative amount", persian::format_number(-1_250_000, true)),
-    ("R time after date", "۱۴۰۳/۰۵/۱۲ ۱۴:۳۵".to_string()),
-    ("S range", "از ۱۰ تا ۲۰ مهر".to_string()),
-    ("T slash-date in sentence", "تاریخ تراکنش ۱۴۰۳/۰۵/۱۲ ثبت شد".to_string()),
-]
+        (
+            "A amount+rial (U+066C)",
+            format!(
+                "جمع واریز: {} ریال",
+                persian::format_number(5_000_000, true)
+            ),
+        ),
+        (
+            "B amount+rial (ascii comma)",
+            format!(
+                "جمع واریز: {} ریال",
+                persian::format_number(5_000_000, false).replace(',', ",")
+            ),
+        ),
+        (
+            "C amount alone (U+066C)",
+            persian::format_number(5_000_000, true),
+        ),
+        (
+            "D rial before amount",
+            format!("ریال {}", persian::format_number(29_500_000, true)),
+        ),
+        ("E date alone", "۱۴۰۳/۰۵/۱۲".to_string()),
+        ("F date with label", "تاریخ: ۱۴۰۳/۰۵/۱۲".to_string()),
+        ("G mixed digits date", "۱۴۰۳-05-12".to_string()),
+        ("H iso date", "2024-08-12".to_string()),
+        (
+            "I desc with number",
+            "واریز کارتخوان ۱۲۳۴۵۶ شعبه ۳".to_string(),
+        ),
+        ("J paren amount", "(۵۰۰,۰۰۰)".to_string()),
+        ("K decimal", "۱٬۲۵۰٫۵۰".to_string()),
+        ("L percent", "پوشش: ۹۵٪".to_string()),
+        ("M latin+ref", "ABC123 واریز".to_string()),
+        ("N zwnj", "برنامهٔ مغایرت‌گیری هوشمند بانکی".to_string()),
+        ("O english", "Smart Bank Reconciliation v2.1".to_string()),
+        (
+            "P mixed sentence",
+            "واریز از حساب 5897 به بانک ملت".to_string(),
+        ),
+        (
+            "Q negative amount",
+            persian::format_number(-1_250_000, true),
+        ),
+        ("R time after date", "۱۴۰۳/۰۵/۱۲ ۱۴:۳۵".to_string()),
+        ("S range", "از ۱۰ تا ۲۰ مهر".to_string()),
+        (
+            "T slash-date in sentence",
+            "تاریخ تراکنش ۱۴۰۳/۰۵/۱۲ ثبت شد".to_string(),
+        ),
+    ]
 }
 
 struct Lab {
@@ -74,12 +104,31 @@ impl eframe::App for Lab {
                             let font = egui::FontId::proportional(22.0);
                             if std::env::var("TEXTLAB_DEBUG").is_ok() {
                                 for seg in mghb_gui::rtl::segments(text.as_str()) {
-                                    let line = mghb_gui::rtl::layout_line(ui.ctx(), seg.text, font.clone(), egui::Color32::BLACK);
-                                    let _ = line.runs.iter().map(|r| {
-                                        let g: String = r.galley.rows.first().map(|row| row.glyphs.iter().map(|gl| gl.chr).collect()).unwrap_or_default();
-                                        eprintln!("DBG seg={:?} dir={:?} job_text={:?} glyphs={:?}", seg.text, seg.dir, r.galley.job.text, g);
-                                        0
-                                    }).sum::<i32>();
+                                    let line = mghb_gui::rtl::layout_line(
+                                        ui.ctx(),
+                                        seg.text,
+                                        font.clone(),
+                                        egui::Color32::BLACK,
+                                    );
+                                    let _ = line
+                                        .runs
+                                        .iter()
+                                        .map(|r| {
+                                            let g: String = r
+                                                .galley
+                                                .rows
+                                                .first()
+                                                .map(|row| {
+                                                    row.glyphs.iter().map(|gl| gl.chr).collect()
+                                                })
+                                                .unwrap_or_default();
+                                            eprintln!(
+                                                "DBG seg={:?} dir={:?} job_text={:?} glyphs={:?}",
+                                                seg.text, seg.dir, r.galley.job.text, g
+                                            );
+                                            0
+                                        })
+                                        .sum::<i32>();
                                 }
                             }
                             egui::Frame::new()
@@ -97,11 +146,14 @@ impl eframe::App for Lab {
                                 });
                         }
                         "segments" => {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                for seg in mghb_gui::rtl::segments(text.as_str()) {
-                                    ui.label(egui::RichText::new(seg.text).size(22.0));
-                                }
-                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    for seg in mghb_gui::rtl::segments(text.as_str()) {
+                                        ui.label(egui::RichText::new(seg.text).size(22.0));
+                                    }
+                                },
+                            );
                         }
                         "probe" => {
                             ui.label(egui::RichText::new(text.as_str()).size(40.0));
@@ -141,9 +193,20 @@ impl eframe::App for Lab {
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     // هر دو قرارداد: `textlab <out.png> [engine]` و `textlab --screenshot <out.png> [engine]`
-    let (p_idx, e_idx) = if args.get(1).map(String::as_str) == Some("--screenshot") { (2, 3) } else { (1, 2) };
-    let path = PathBuf::from(args.get(p_idx).map(String::as_str).unwrap_or("/tmp/render/textlab.png"));
-    let engine = args.get(e_idx).cloned().unwrap_or_else(|| "plain".to_string());
+    let (p_idx, e_idx) = if args.get(1).map(String::as_str) == Some("--screenshot") {
+        (2, 3)
+    } else {
+        (1, 2)
+    };
+    let path = PathBuf::from(
+        args.get(p_idx)
+            .map(String::as_str)
+            .unwrap_or("/tmp/render/textlab.png"),
+    );
+    let engine = args
+        .get(e_idx)
+        .cloned()
+        .unwrap_or_else(|| "plain".to_string());
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("textlab")

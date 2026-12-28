@@ -27,7 +27,9 @@ pub fn csv_bytes(headers: &[&str], rows: &[Vec<String>]) -> Vec<u8> {
 
 fn match_rows(project: &Project) -> Vec<Vec<String>> {
     let result = project.result.as_ref();
-    let Some(result) = result else { return Vec::new() };
+    let Some(result) = result else {
+        return Vec::new();
+    };
     result
         .matches
         .iter()
@@ -138,12 +140,26 @@ pub fn export_csv_all(dir: &Path, project: &Project) -> Result<Vec<std::path::Pa
         ),
         (
             "unmatched_bank.csv",
-            vec!["تاریخ", "شرح", "واریز (ریال)", "برداشت (ریال)", "شماره مرجع", "هشدارها"],
+            vec![
+                "تاریخ",
+                "شرح",
+                "واریز (ریال)",
+                "برداشت (ریال)",
+                "شماره مرجع",
+                "هشدارها",
+            ],
             unmatched_bank_rows(project),
         ),
         (
             "unmatched_ledger.csv",
-            vec!["تاریخ", "شماره سند", "شرح", "بدهکار (ریال)", "بستانکار (ریال)", "حساب"],
+            vec![
+                "تاریخ",
+                "شماره سند",
+                "شرح",
+                "بدهکار (ریال)",
+                "بستانکار (ریال)",
+                "حساب",
+            ],
             unmatched_ledger_rows(project),
         ),
         (
@@ -202,7 +218,8 @@ fn write_sheet(
     for (c, h) in headers.iter().enumerate() {
         ws.write_with_format(0, c as u16, *h, &hf)
             .map_err(|e| e.to_string())?;
-        ws.set_column_width(c as u16, 18).map_err(|e| e.to_string())?;
+        ws.set_column_width(c as u16, 18)
+            .map_err(|e| e.to_string())?;
     }
     for (r, row) in rows.iter().enumerate() {
         for (c, cell) in row.iter().enumerate() {
@@ -298,7 +315,14 @@ pub fn export_xlsx(path: &Path, project: &Project) -> Result<(), String> {
         write_sheet(
             ws,
             "بانک بی‌ثبت",
-            &["تاریخ", "شرح", "واریز (ریال)", "برداشت (ریال)", "شماره مرجع", "هشدارها"],
+            &[
+                "تاریخ",
+                "شرح",
+                "واریز (ریال)",
+                "برداشت (ریال)",
+                "شماره مرجع",
+                "هشدارها",
+            ],
             &unmatched_bank_rows(project),
         )?;
     }
@@ -307,7 +331,14 @@ pub fn export_xlsx(path: &Path, project: &Project) -> Result<(), String> {
         write_sheet(
             ws,
             "دفتر بی‌مبنا",
-            &["تاریخ", "شماره سند", "شرح", "بدهکار (ریال)", "بستانکار (ریال)", "حساب"],
+            &[
+                "تاریخ",
+                "شماره سند",
+                "شرح",
+                "بدهکار (ریال)",
+                "بستانکار (ریال)",
+                "حساب",
+            ],
             &unmatched_ledger_rows(project),
         )?;
     }
@@ -409,10 +440,7 @@ table{page-break-inside:auto}tr{page-break-inside:avoid}h2{page-break-after:avoi
             "<div class=\"cards\">{}{}{}</div>",
             card("بانک بدون ثبت", &s.unmatched_bank),
             card("دفتر بدون مبنا", &s.unmatched_ledger),
-            card(
-                "پوشش بانک",
-                &format!("{:.0}٪", s.bank_coverage_pct)
-            ),
+            card("پوشش بانک", &format!("{:.0}٪", s.bank_coverage_pct)),
         ));
 
         // جدول تطبیق‌ها
@@ -542,13 +570,21 @@ pub fn write_html(path: &Path, project: &Project) -> Result<(), String> {
     std::fs::write(path, render_html(project)).map_err(|e| e.to_string())
 }
 
+#[allow(dead_code)]
+fn _unused_kind(k: SuggestKind) -> &'static str {
+    k.label_fa()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_csv_bom_and_content() {
-        let bytes = csv_bytes(&["تاریخ", "شرح"], &[vec!["1405/09/01".into(), "واریز".into()]]);
+        let bytes = csv_bytes(
+            &["تاریخ", "شرح"],
+            &[vec!["1405/09/01".into(), "واریز".into()]],
+        );
         assert_eq!(&bytes[..3], &[0xEF, 0xBB, 0xBF]);
         let text = String::from_utf8_lossy(&bytes[3..]);
         assert!(text.contains("تاریخ"));
@@ -562,7 +598,11 @@ mod tests {
         p.bank_txns = ds.bank;
         p.ledger_entries = ds.ledger;
         let cfg = p.config.clone();
-        p.result = Some(crate::matching::reconcile(&p.bank_txns, &p.ledger_entries, &cfg));
+        p.result = Some(crate::matching::reconcile(
+            &p.bank_txns,
+            &p.ledger_entries,
+            &cfg,
+        ));
         p.suggestions = crate::suggest::suggest_entries(
             p.result.as_ref().unwrap(),
             &crate::suggest::default_rules(),
@@ -576,9 +616,4 @@ mod tests {
         assert!(html.contains("ثبت تجمیعی"));
         assert!(FONT_WOFF2.len() > 30_000);
     }
-}
-
-#[allow(dead_code)]
-fn _unused_kind(k: SuggestKind) -> &'static str {
-    k.label_fa()
 }

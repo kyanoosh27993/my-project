@@ -12,9 +12,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(6.0);
 
     // ----- پیکربندی موتور تطبیق -----
-    ui_kit::section(ui, "پیکربندی موتور تطبیق (MatchConfig)", |ui| {
-        config_editor(app, ui);
-    });
+    ui_kit::section(
+        ui,
+        "پیکربندی موتور تطبیق (MatchConfig)",
+        |ui| {
+            config_editor(app, ui);
+        },
+    );
     ui.add_space(8.0);
 
     // ----- ذخیره/بارگذاری پروژه -----
@@ -41,8 +45,20 @@ fn config_editor(app: &mut App, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             let cfg = &mut app.project.config;
 
-            drag_row(ui, "پنجره تاریخ تطبیق دقیق (روز)", &mut cfg.date_window_exact, 0..=60, 1.0);
-            drag_row(ui, "پنجره تاریخ تطبیق فازی (روز)", &mut cfg.date_window_fuzzy, 0..=60, 1.0);
+            drag_row(
+                ui,
+                "پنجره تاریخ تطبیق دقیق (روز)",
+                &mut cfg.date_window_exact,
+                0..=60,
+                1.0,
+            );
+            drag_row(
+                ui,
+                "پنجره تاریخ تطبیق فازی (روز)",
+                &mut cfg.date_window_fuzzy,
+                0..=60,
+                1.0,
+            );
             drag_row(
                 ui,
                 "تلورانس مبلغ (ریال)",
@@ -116,11 +132,7 @@ fn drag_row<T: egui::emath::Numeric>(
     speed: f64,
 ) {
     ui.label(label);
-    ui.add(
-        egui::DragValue::new(value)
-            .range(range)
-            .speed(speed),
-    );
+    ui.add(egui::DragValue::new(value).range(range).speed(speed));
     ui.end_row();
 }
 
@@ -184,9 +196,11 @@ fn project_io(app: &mut App, ui: &mut egui::Ui) {
             }
         }
         ui.label(
-            egui::RichText::new("پروژه شامل داده، تنظیمات، قواعد و نتایج است و کاملاً آفلاین ذخیره می‌شود.")
-                .weak()
-                .small(),
+            egui::RichText::new(
+                "پروژه شامل داده، تنظیمات، قواعد و نتایج است و کاملاً آفلاین ذخیره می‌شود.",
+            )
+            .weak()
+            .small(),
         );
     });
 }

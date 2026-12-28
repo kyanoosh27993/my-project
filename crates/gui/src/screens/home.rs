@@ -30,8 +30,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     // ----- کارت‌های آمار -----
     let stats = app.project.result.as_ref().map(|r| r.stats.clone());
     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-        ui_kit::stat_card(ui, "تراکنش بانکی", &ui_kit::num(app.project.bank_txns.len()));
-        ui_kit::stat_card(ui, "ثبت دفتری", &ui_kit::num(app.project.ledger_entries.len()));
+        ui_kit::stat_card(
+            ui,
+            "تراکنش بانکی",
+            &ui_kit::num(app.project.bank_txns.len()),
+        );
+        ui_kit::stat_card(
+            ui,
+            "ثبت دفتری",
+            &ui_kit::num(app.project.ledger_entries.len()),
+        );
         if let Some(st) = &stats {
             let matched = st.ref_exact + st.exact + st.fuzzy + st.aggregate_b2l + st.aggregate_l2b;
             ui_kit::stat_card(ui, "تطبیق‌ها", &ui_kit::num(matched));

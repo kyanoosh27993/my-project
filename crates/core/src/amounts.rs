@@ -114,11 +114,16 @@ pub struct ParsedAmount {
 }
 
 impl ParsedAmount {
-    fn base(value: i64, conv: Conv) -> Self {
-        ParsedAmount { value: Some(value), status: AmountStatus::Ok, conv: Some(conv), note: String::new(), indicator: None, negative: false, toman: false }
-    }
     pub fn invalid(note: String) -> Self {
-        ParsedAmount { value: None, status: AmountStatus::Invalid, conv: None, note, indicator: None, negative: false, toman: false }
+        ParsedAmount {
+            value: None,
+            status: AmountStatus::Invalid,
+            conv: None,
+            note,
+            indicator: None,
+            negative: false,
+            toman: false,
+        }
     }
     pub fn needs_review(&self) -> bool {
         self.status != AmountStatus::Ok
@@ -160,8 +165,12 @@ fn nrm(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.trim().chars() {
         let c = match c {
-            '\u{06F0}'..='\u{06F9}' => char::from_u32('0' as u32 + (c as u32 - 0x06F0)).unwrap_or(c),
-            '\u{0660}'..='\u{0669}' => char::from_u32('0' as u32 + (c as u32 - 0x0660)).unwrap_or(c),
+            '\u{06F0}'..='\u{06F9}' => {
+                char::from_u32('0' as u32 + (c as u32 - 0x06F0)).unwrap_or(c)
+            }
+            '\u{0660}'..='\u{0669}' => {
+                char::from_u32('0' as u32 + (c as u32 - 0x0660)).unwrap_or(c)
+            }
             '\u{066C}' => ',', // ٬ جداکنندهٔ هزارگان عربی
             '\u{066B}' => '.', // ٫ جداکنندهٔ اعشار عربی
             '\u{00A0}' | '\u{2007}' | '\u{202F}' | '\u{2009}' | '\'' | '\u{2019}' | '`' => ' ',
@@ -180,8 +189,26 @@ fn fa(n: i64) -> String {
     crate::persian::to_persian_digits(&n.to_string())
 }
 
-const DEBIT_WORDS: [&str; 8] = ["dr", "debit", "debet", "withdrawal", "withdraw", "بدهکار", "برداشت", "برداشتی"];
-const CREDIT_WORDS: [&str; 8] = ["cr", "credit", "deposit", "بستانکار", "واریز", "واریزی", "دریافت", "وصول"];
+const DEBIT_WORDS: [&str; 8] = [
+    "dr",
+    "debit",
+    "debet",
+    "withdrawal",
+    "withdraw",
+    "بدهکار",
+    "برداشت",
+    "برداشتی",
+];
+const CREDIT_WORDS: [&str; 8] = [
+    "cr",
+    "credit",
+    "deposit",
+    "بستانکار",
+    "واریز",
+    "واریزی",
+    "دریافت",
+    "وصول",
+];
 
 /// نرمال‌سازی یک سلول: جداکردن علامت/واحد/نشانگر از بدنهٔ عددی
 pub fn normalize_cell(raw: &str) -> NormCell {
@@ -242,7 +269,14 @@ pub fn normalize_cell(raw: &str) -> NormCell {
             }
         }
     }
-    NormCell { body: body.trim().to_string(), has_digit, raw_empty: raw.trim().is_empty(), negative, toman, indicator }
+    NormCell {
+        body: body.trim().to_string(),
+        has_digit,
+        raw_empty: raw.trim().is_empty(),
+        negative,
+        toman,
+        indicator,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -279,7 +313,10 @@ fn groups_valid(groups: &[&str]) -> bool {
 
 /// الگوی گروه‌های برعکس (استخراج از PDF): «000,000,5» — گروه اول صفر پیشرو دارد
 fn looks_reversed(groups: &[&str]) -> bool {
-    groups.len() >= 2 && groups.iter().all(|g| digits_only(g)) && groups[0].starts_with('0') && groups[0].len() <= 3
+    groups.len() >= 2
+        && groups.iter().all(|g| digits_only(g))
+        && groups[0].starts_with('0')
+        && groups[0].len() <= 3
 }
 
 /// اصلاح گروه‌های برعکس. دو الگو برای معکوس‌شدن وجود دارد:
@@ -324,7 +361,11 @@ fn eval_groups(groups: &[&str], frac_last: bool, sep: char) -> Option<Raw> {
         return None;
     }
     let int_str: String = int_groups.concat();
-    let int_part: i64 = if int_str.is_empty() { 0 } else { int_str.parse().ok()? };
+    let int_part: i64 = if int_str.is_empty() {
+        0
+    } else {
+        int_str.parse().ok()?
+    };
     let (value, rounded) = match frac {
         Some(f) if !f.is_empty() => {
             let mut fl = f.to_string();
@@ -337,7 +378,11 @@ fn eval_groups(groups: &[&str], frac_last: bool, sep: char) -> Option<Raw> {
         }
         _ => (int_part, false),
     };
-    Some(Raw { value, rounded, reversed })
+    Some(Raw {
+        value,
+        rounded,
+        reversed,
+    })
 }
 
 fn split_by(s: &str, sep: char) -> Option<Vec<&str>> {
@@ -366,11 +411,19 @@ fn parse_with_conv(body: &str, conv: Conv) -> Option<Raw> {
                 // ارقام معکوسِ استخراج‌شده: «0000005» → «5000000»
                 let r: String = b.chars().rev().collect();
                 if !r.starts_with('0') && digits_only(&r) {
-                    return Some(Raw { value: r.parse().ok()?, rounded: false, reversed: true });
+                    return Some(Raw {
+                        value: r.parse().ok()?,
+                        rounded: false,
+                        reversed: true,
+                    });
                 }
             }
             if digits_only(b) {
-                Some(Raw { value: b.parse().ok()?, rounded: false, reversed: false })
+                Some(Raw {
+                    value: b.parse().ok()?,
+                    rounded: false,
+                    reversed: false,
+                })
             } else {
                 None
             }
@@ -397,7 +450,11 @@ fn parse_with_conv(body: &str, conv: Conv) -> Option<Raw> {
             eval_groups(&groups, false, ' ')
         }
         Conv::CommaDot | Conv::DotComma => {
-            let (th_sep, dec_sep) = if conv == Conv::CommaDot { (',', '.') } else { ('.', ',') };
+            let (th_sep, dec_sep) = if conv == Conv::CommaDot {
+                (',', '.')
+            } else {
+                ('.', ',')
+            };
             let dec_pos = b.rfind(dec_sep)?;
             let (int_part, frac) = b.split_at(dec_pos);
             let frac = &frac[1..];
@@ -418,16 +475,25 @@ fn parse_with_conv(body: &str, conv: Conv) -> Option<Raw> {
             let dec_pos = b.rfind(dec_sep)?;
             let (int_part, frac) = b.split_at(dec_pos);
             let frac = &frac[1..];
-            if frac.is_empty() || frac.len() > 6 || !digits_only(frac) || int_part.contains(dec_sep) {
+            if frac.is_empty() || frac.len() > 6 || !digits_only(frac) || int_part.contains(dec_sep)
+            {
                 return None;
             }
-            let int_v: i64 = if int_part.is_empty() { 0 } else { int_part.parse().ok()? };
+            let int_v: i64 = if int_part.is_empty() {
+                0
+            } else {
+                int_part.parse().ok()?
+            };
             let mut fl = frac.to_string();
             while fl.len() > 3 {
                 fl.pop();
             }
             let up = round_half(&fl)? == 1;
-            Some(Raw { value: int_v + up as i64, rounded: up, reversed: false })
+            Some(Raw {
+                value: int_v + up as i64,
+                rounded: up,
+                reversed: false,
+            })
         }
     }
 }
@@ -437,7 +503,7 @@ fn convs_for(body: &str) -> Vec<Conv> {
     let b = body.trim();
     let has = |c: char| b.contains(c);
     let mut v: Vec<Conv> = Vec::new();
-    let mut consider = |c: Conv, v: &mut Vec<Conv>| {
+    let consider = |c: Conv, v: &mut Vec<Conv>| {
         if parse_with_conv(b, c).is_some() {
             v.push(c);
         }
@@ -466,7 +532,10 @@ pub fn parse_one(raw: &str) -> ParsedAmount {
     let best = pick_conv(&convs);
     match best {
         Some(c) => build(&n, c, parse_with_conv(&n.body, c).unwrap(), false, None),
-        None => ParsedAmount::invalid(format!("مبلغ قابل تشخیص نیست («{}»)", crate::persian::to_persian_digits(raw.trim()))),
+        None => ParsedAmount::invalid(format!(
+            "مبلغ قابل تشخیص نیست («{}»)",
+            crate::persian::to_persian_digits(raw.trim())
+        )),
     }
 }
 
@@ -475,7 +544,13 @@ fn pick_conv(convs: &[Conv]) -> Option<Conv> {
 }
 
 /// ساخت نتیجهٔ نهایی یک سلول از بدنهٔ نرمال‌شده و عادت
-fn build(n: &NormCell, conv: Conv, raw: Raw, column_toman: bool, forced: Option<Conv>) -> ParsedAmount {
+fn build(
+    n: &NormCell,
+    conv: Conv,
+    raw: Raw,
+    column_toman: bool,
+    forced: Option<Conv>,
+) -> ParsedAmount {
     let mut value = raw.value;
     let mut notes: Vec<String> = Vec::new();
     let mut status = AmountStatus::Ok;
@@ -489,7 +564,10 @@ fn build(n: &NormCell, conv: Conv, raw: Raw, column_toman: bool, forced: Option<
     }
     let three_frac = matches!(conv, Conv::CommaDot | Conv::DotComma) && {
         let dec = if conv == Conv::CommaDot { '.' } else { ',' };
-        n.body.rfind(dec).map(|p| n.body.len() - p - 1 == 3).unwrap_or(false)
+        n.body
+            .rfind(dec)
+            .map(|p| n.body.len() - p - 1 == 3)
+            .unwrap_or(false)
     };
     if three_frac && !raw.reversed {
         // «1,250.500»: یا ۱۲۵۰٫۵ یا ۱٬۲۵۰٬۵۰۰ — گردکردنِ اعشار اینجا معنا ندارد؛ ابهام گزارش می‌شود
@@ -516,7 +594,15 @@ fn build(n: &NormCell, conv: Conv, raw: Raw, column_toman: bool, forced: Option<
     if let Some(f) = forced {
         if f != conv {
             p.status = AmountStatus::Ambiguous;
-            p.note = format!("با عادت «{}» خوانده شد (متفاوت از عادت ستون)", conv.label_fa());
+            let mixed = format!(
+                "با عادت «{}» خوانده شد (متفاوت از عادت ستون)",
+                conv.label_fa()
+            );
+            p.note = if p.note.is_empty() {
+                mixed
+            } else {
+                format!("{}؛ {mixed}", p.note)
+            };
         }
     }
     p
@@ -531,6 +617,9 @@ fn build(n: &NormCell, conv: Conv, raw: Raw, column_toman: bool, forced: Option<
 /// `forced`: کاربر عادت را دستی انتخاب کرده. `toman_hint`: کل ستون تومان است.
 pub fn resolve_column(raw_cells: &[&str], forced: Option<Conv>, toman_hint: bool) -> AmountColumn {
     let norm: Vec<NormCell> = raw_cells.iter().map(|c| normalize_cell(c)).collect();
+    // رأی‌ها فقط برای سلول‌هایی که جداکننده دارند؛ عددِ ساده («1000») با هر عادت هزارگانی سازگار است
+    // و رأی نمی‌دهد — وگرنه در ستونی مثل «۵٬۰۰۰٬۰۰۰ / ۱۰۰۰ / ۵۰۰» عادت «بدون جداکننده» برنده می‌شد
+    // و سلول اول به‌اشتباه «متفاوت از عادت ستون» پرچم می‌خورد.
     let mut votes: Vec<(Conv, u32)> = Conv::ALL.iter().map(|c| (*c, 0u32)).collect();
     let mut toman_cells = 0usize;
     let mut non_empty = 0usize;
@@ -544,15 +633,20 @@ pub fn resolve_column(raw_cells: &[&str], forced: Option<Conv>, toman_hint: bool
         }
         let mut seen: Vec<Conv> = Vec::new();
         for c in convs_for(&n.body) {
-            if !seen.contains(&c) {
-                seen.push(c);
-                if let Some(v) = votes.iter_mut().find(|(k, _)| *k == c) {
-                    v.1 += 1;
-                }
+            if c == Conv::Plain || seen.contains(&c) {
+                continue;
+            }
+            seen.push(c);
+            if let Some(v) = votes.iter_mut().find(|(k, _)| *k == c) {
+                v.1 += 1;
             }
         }
     }
+    let any_sep_vote = votes.iter().any(|(_, n)| *n > 0);
     let best = forced.unwrap_or_else(|| {
+        if !any_sep_vote {
+            return Conv::Plain;
+        }
         votes
             .iter()
             .filter(|(_, n)| *n > 0)
@@ -569,12 +663,22 @@ pub fn resolve_column(raw_cells: &[&str], forced: Option<Conv>, toman_hint: bool
         if n.body.is_empty() {
             if !n.raw_empty {
                 invalid += 1;
-                cells.push(ParsedAmount::invalid("مبلغ قابل تشخیص نیست (بدون رقم)".into()));
+                cells.push(ParsedAmount::invalid(
+                    "مبلغ قابل تشخیص نیست (بدون رقم)".into(),
+                ));
             } else {
                 empty += 1;
                 cells.push(ParsedAmount::invalid("مبلغ خالی است".into()));
             }
             continue;
+        }
+        let plain_body = !n.body.contains(',') && !n.body.contains('.') && !n.body.contains(' ');
+        if plain_body && best != Conv::Plain && best != Conv::SpaceThousands {
+            // عدد ساده در ستون با جداکننده/اعشار: مقدار صحیح، بدون پرچم
+            if let Some(raw) = parse_with_conv(&n.body, Conv::Plain) {
+                cells.push(build(n, best, raw, column_toman, None));
+                continue;
+            }
         }
         if let Some(raw) = parse_with_conv(&n.body, best) {
             cells.push(build(n, best, raw, column_toman, None));
@@ -585,7 +689,7 @@ pub fn resolve_column(raw_cells: &[&str], forced: Option<Conv>, toman_hint: bool
         match pick_conv(&alts) {
             Some(c) => {
                 mixed += 1;
-                let raw = parse_with_conv(&n.body, c).unwrap();
+                let raw = parse_with_conv(&n.body, c).expect("convs_for only yields parsing convs");
                 cells.push(build(n, c, raw, column_toman, Some(best)));
             }
             None => {
@@ -604,7 +708,15 @@ pub fn resolve_column(raw_cells: &[&str], forced: Option<Conv>, toman_hint: bool
     if mixed > 0 {
         note.push_str(&format!("؛ {} سلول با عادت متفاوت", fa(mixed as i64)));
     }
-    AmountColumn { conv: best, cells, mixed_cells: mixed, invalid_cells: invalid, empty_cells: empty, toman: column_toman, note }
+    AmountColumn {
+        conv: best,
+        cells,
+        mixed_cells: mixed,
+        invalid_cells: invalid,
+        empty_cells: empty,
+        toman: column_toman,
+        note,
+    }
 }
 
 #[cfg(test)]

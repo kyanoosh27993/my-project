@@ -26,7 +26,7 @@ const A4_H: f32 = 841.89;
 const MARGIN: f32 = 40.0;
 
 #[derive(Clone, Copy)]
-enum Align {
+pub(crate) enum Align {
     /// لبه راست متن در x
     Right(f32),
     /// لبه چپ متن در x
@@ -43,8 +43,12 @@ pub(crate) struct Drawer {
 impl Drawer {
     pub(crate) fn new() -> Self {
         let mut font_cx = FontContext::default();
-        font_cx.collection.register_fonts(FONT_REGULAR.to_vec().into(), None);
-        font_cx.collection.register_fonts(FONT_BOLD.to_vec().into(), None);
+        font_cx
+            .collection
+            .register_fonts(FONT_REGULAR.to_vec().into(), None);
+        font_cx
+            .collection
+            .register_fonts(FONT_BOLD.to_vec().into(), None);
         Drawer {
             font_cx,
             layout_cx: LayoutContext::new(),
@@ -62,8 +66,12 @@ impl Drawer {
         y: f32,
         align: Align,
     ) -> f32 {
-        let mut builder = self.layout_cx.ranged_builder(&mut self.font_cx, text, 1.0, false);
-        builder.push_default(StyleProperty::FontFamily(parley::FontFamily::named("Vazirmatn")));
+        let mut builder = self
+            .layout_cx
+            .ranged_builder(&mut self.font_cx, text, 1.0, false);
+        builder.push_default(StyleProperty::FontFamily(parley::FontFamily::named(
+            "Vazirmatn",
+        )));
         builder.push_default(StyleProperty::FontSize(size));
         if bold {
             builder.push_default(StyleProperty::FontWeight(parley::FontWeight::new(700.0)));
@@ -118,7 +126,14 @@ impl Drawer {
                     opacity: NormalizedF32::ONE,
                     rule: Default::default(),
                 }));
-                surface.draw_glyphs(Point::from_xy(x0, baseline), &glyphs, krilla_font, text, font_size, false);
+                surface.draw_glyphs(
+                    Point::from_xy(x0, baseline),
+                    &glyphs,
+                    krilla_font,
+                    text,
+                    font_size,
+                    false,
+                );
                 let adv: f32 = run
                     .visual_clusters()
                     .flat_map(|c| c.glyphs().map(|g| g.advance))
@@ -156,11 +171,31 @@ fn bank_cols() -> TableSpec {
     TableSpec {
         headers: vec!["تاریخ", "شرح", "واریز", "برداشت", "شماره پیگیری"],
         cols: vec![
-            Col { right: 555.0, width: 65.0, right_align: true },   // تاریخ (راست‌چین)
-            Col { right: 465.0, width: 200.0, right_align: true },  // شرح (راست‌چین)
-            Col { right: 245.0, width: 70.0, right_align: false },  // واریز (چپ‌چین)
-            Col { right: 160.0, width: 70.0, right_align: false },  // برداشت (چپ‌چین)
-            Col { right: 75.0, width: 65.0, right_align: false },   // پیگیری (چپ‌چین)
+            Col {
+                right: 555.0,
+                width: 65.0,
+                right_align: true,
+            }, // تاریخ (راست‌چین)
+            Col {
+                right: 465.0,
+                width: 200.0,
+                right_align: true,
+            }, // شرح (راست‌چین)
+            Col {
+                right: 245.0,
+                width: 70.0,
+                right_align: false,
+            }, // واریز (چپ‌چین)
+            Col {
+                right: 160.0,
+                width: 70.0,
+                right_align: false,
+            }, // برداشت (چپ‌چین)
+            Col {
+                right: 75.0,
+                width: 65.0,
+                right_align: false,
+            }, // پیگیری (چپ‌چین)
         ],
     }
 }
@@ -169,17 +204,42 @@ fn ledger_cols() -> TableSpec {
     TableSpec {
         headers: vec!["تاریخ سند", "شماره سند", "شرح سند", "بدهکار", "بستانکار"],
         cols: vec![
-            Col { right: 555.0, width: 62.0, right_align: true },   // تاریخ سند (راست‌چین)
-            Col { right: 480.0, width: 55.0, right_align: false },  // شماره سند (چپ‌چین)
-            Col { right: 410.0, width: 180.0, right_align: true },  // شرح سند (راست‌چین)
-            Col { right: 210.0, width: 70.0, right_align: false },  // بدهکار (چپ‌چین)
-            Col { right: 130.0, width: 70.0, right_align: false },  // بستانکار (چپ‌چین)
+            Col {
+                right: 555.0,
+                width: 62.0,
+                right_align: true,
+            }, // تاریخ سند (راست‌چین)
+            Col {
+                right: 480.0,
+                width: 55.0,
+                right_align: false,
+            }, // شماره سند (چپ‌چین)
+            Col {
+                right: 410.0,
+                width: 180.0,
+                right_align: true,
+            }, // شرح سند (راست‌چین)
+            Col {
+                right: 210.0,
+                width: 70.0,
+                right_align: false,
+            }, // بدهکار (چپ‌چین)
+            Col {
+                right: 130.0,
+                width: 70.0,
+                right_align: false,
+            }, // بستانکار (چپ‌چین)
         ],
     }
 }
 
 /// چاپ جدول با صفحه‌بندی و تکرار سرستون (D16) و پانوشت صفحه
-fn render_pdf(title_lines: &[String], spec: &TableSpec, rows: Vec<Vec<String>>, totals: Option<Vec<String>>) -> Result<Vec<u8>, String> {
+fn render_pdf(
+    title_lines: &[String],
+    spec: &TableSpec,
+    rows: Vec<Vec<String>>,
+    totals: Option<Vec<String>>,
+) -> Result<Vec<u8>, String> {
     let mut doc = Document::new();
     let mut page = doc.start_page_with(PageSettings::from_wh(A4_W, A4_H).unwrap());
     let mut surface = page.surface();
@@ -191,7 +251,14 @@ fn render_pdf(title_lines: &[String], spec: &TableSpec, rows: Vec<Vec<String>>, 
 
     // سربرگ سند
     for (i, line) in title_lines.iter().enumerate() {
-        drawer.draw(&mut surface, line, if i == 0 { 15.0 } else { 9.5 }, i == 0, y, Align::Right(A4_W - MARGIN));
+        drawer.draw(
+            &mut surface,
+            line,
+            if i == 0 { 15.0 } else { 9.5 },
+            i == 0,
+            y,
+            Align::Right(A4_W - MARGIN),
+        );
         y -= if i == 0 { 22.0 } else { 15.0 };
     }
     y -= 8.0;
@@ -243,7 +310,14 @@ fn render_pdf(title_lines: &[String], spec: &TableSpec, rows: Vec<Vec<String>>, 
         }
     }
     // پانوشت
-    drawer.draw(&mut surface, &format!("صفحه {}", to_persian_digits(&page_no.to_string())), 8.0, false, MARGIN, Align::Left(MARGIN));
+    drawer.draw(
+        &mut surface,
+        &format!("صفحه {}", to_persian_digits(&page_no.to_string())),
+        8.0,
+        false,
+        MARGIN,
+        Align::Left(MARGIN),
+    );
 
     surface.finish();
     page.finish();
@@ -263,8 +337,16 @@ pub fn bank_statement_pdf(ds: &SampleDataset) -> Result<Vec<u8>, String> {
             vec![
                 b.date.to_persian_string(),
                 b.desc.clone(),
-                if b.deposit > 0 { format_number(b.deposit, true) } else { String::new() },
-                if b.withdrawal > 0 { format_number(b.withdrawal, true) } else { String::new() },
+                if b.deposit > 0 {
+                    format_number(b.deposit, true)
+                } else {
+                    String::new()
+                },
+                if b.withdrawal > 0 {
+                    format_number(b.withdrawal, true)
+                } else {
+                    String::new()
+                },
                 b.reference.clone().unwrap_or_default(),
             ]
         })
@@ -293,8 +375,16 @@ pub fn ledger_pdf(ds: &SampleDataset) -> Result<Vec<u8>, String> {
                 l.date.to_persian_string(),
                 l.doc_no.clone().unwrap_or_default(),
                 l.desc.clone(),
-                if l.debit > 0 { format_number(l.debit, true) } else { String::new() },
-                if l.credit > 0 { format_number(l.credit, true) } else { String::new() },
+                if l.debit > 0 {
+                    format_number(l.debit, true)
+                } else {
+                    String::new()
+                },
+                if l.credit > 0 {
+                    format_number(l.credit, true)
+                } else {
+                    String::new()
+                },
             ]
         })
         .collect();

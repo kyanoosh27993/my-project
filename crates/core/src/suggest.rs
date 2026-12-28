@@ -4,7 +4,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::models::{BankTxn, LedgerEntry, MatchKind, ReconciliationResult, SuggestKind, SuggestedEntry};
+use crate::models::{
+    BankTxn, LedgerEntry, MatchKind, ReconciliationResult, SuggestKind, SuggestedEntry,
+};
 use crate::persian::{format_number, normalize_text};
 
 /// یک قاعده پیشنهاد سند
@@ -23,37 +25,70 @@ pub fn default_rules() -> Vec<SuggestRule> {
     vec![
         SuggestRule {
             id: "bank_fee".into(),
-            keywords: vec!["کارمزد".into(), "هزینه بانکی".into(), "حق البر".into(), "حق‌البر".into()],
+            keywords: vec![
+                "کارمزد".into(),
+                "هزینه بانکی".into(),
+                "حق البر".into(),
+                "حق‌البر".into(),
+            ],
             on_withdrawal: ("هزینه کارمزد بانکی".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "هزینه کارمزد بانکی (برگشت)".into()),
         },
         SuggestRule {
             id: "tax_duty".into(),
-            keywords: vec!["مالیات".into(), "عوارض".into(), "ارزش افزوده".into(), "سوشا".into()],
+            keywords: vec![
+                "مالیات".into(),
+                "عوارض".into(),
+                "ارزش افزوده".into(),
+                "سوشا".into(),
+            ],
             on_withdrawal: ("هزینه مالیات و عوارض پرداختی".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "درآمد مالیات و عوارض".into()),
         },
         SuggestRule {
             id: "interest_income".into(),
-            keywords: vec!["سود سپرده".into(), "سود سرمایه".into(), "سود بانکی".into(), "سود".into()],
+            keywords: vec![
+                "سود سپرده".into(),
+                "سود سرمایه".into(),
+                "سود بانکی".into(),
+                "سود".into(),
+            ],
             on_withdrawal: ("هزینه سود تسهیلات بانکی".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "درآمد سود سپرده بانکی".into()),
         },
         SuggestRule {
             id: "pos".into(),
-            keywords: vec!["کارتخوان".into(), "pos".into(), "شاپرک".into(), "دربگاه".into()],
+            keywords: vec![
+                "کارتخوان".into(),
+                "pos".into(),
+                "شاپرک".into(),
+                "دربگاه".into(),
+            ],
             on_withdrawal: ("هزینه خدمات کارتخوان".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "درآمد فروش کارتخوان".into()),
         },
         SuggestRule {
             id: "transfer".into(),
-            keywords: vec!["انتقال".into(), "حواله".into(), "شبا".into(), "پایا".into(), "ساتنا".into()],
+            keywords: vec![
+                "انتقال".into(),
+                "حواله".into(),
+                "شبا".into(),
+                "پایا".into(),
+                "ساتنا".into(),
+            ],
             on_withdrawal: ("حساب بانک مقصد".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "حساب بانک مبدأ".into()),
         },
         SuggestRule {
             id: "customer".into(),
-            keywords: vec!["وصول".into(), "مشتری".into(), "چک".into(), "فاکتور".into(), "مطالبات".into(), "دریافت از".into()],
+            keywords: vec![
+                "وصول".into(),
+                "مشتری".into(),
+                "چک".into(),
+                "فاکتور".into(),
+                "مطالبات".into(),
+                "دریافت از".into(),
+            ],
             on_withdrawal: ("حساب‌های پرداختنی تأمین‌کنندگان".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "حساب‌های دریافتنی مشتریان".into()),
         },
@@ -65,7 +100,12 @@ pub fn default_rules() -> Vec<SuggestRule> {
         },
         SuggestRule {
             id: "cash".into(),
-            keywords: vec!["برداشت نقدی".into(), "صندوق".into(), "تنخواه".into(), "بانکداری اینترنتی".into()],
+            keywords: vec![
+                "برداشت نقدی".into(),
+                "صندوق".into(),
+                "تنخواه".into(),
+                "بانکداری اینترنتی".into(),
+            ],
             on_withdrawal: ("تنخواه / صندوق".into(), "حساب بانک".into()),
             on_deposit: ("حساب بانک".into(), "تنخواه / صندوق".into()),
         },
@@ -133,11 +173,7 @@ pub fn suggest_entries(
                 b.date.to_string(),
                 b.desc
             ),
-            format!(
-                "قاعده انتخابی «{}» با {} برخورد کلیدواژه",
-                rule.id,
-                hits
-            ),
+            format!("قاعده انتخابی «{}» با {} برخورد کلیدواژه", rule.id, hits),
         ];
         evidence.extend(b.warnings.iter().cloned());
         out.push(SuggestedEntry {

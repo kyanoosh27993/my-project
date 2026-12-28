@@ -15,6 +15,8 @@ pub mod persian;
 pub mod project;
 pub mod report;
 pub mod sample;
+pub mod scan;
+pub mod scan_export;
 pub mod suggest;
 
 pub const APP_NAME_FA: &str = "مغایرت‌گیری هوشمند بانکی";

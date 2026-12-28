@@ -35,10 +35,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.label(format!("باز بانک: {}", ui_kit::num(st.unmatched_bank)));
         ui.label(format!("باز دفتر: {}", ui_kit::num(st.unmatched_ledger)));
         ui.separator();
-        ui.label(format!(
-            "پوشش بانک: {}",
-            ui_kit::pct(st.bank_coverage_pct)
-        ));
+        ui.label(format!("پوشش بانک: {}", ui_kit::pct(st.bank_coverage_pct)));
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             if ui.small_button("اجرای مجدد").clicked() {
                 app.run_reconciliation();
@@ -89,7 +86,11 @@ fn matches_tab(app: &mut App, ui: &mut egui::Ui, result: &ReconciliationResult) 
                 ],
             );
             for m in &result.matches {
-                let (b, l) = resolve_sides(app, m.bank_ids.first().copied(), m.ledger_ids.first().copied());
+                let (b, l) = resolve_sides(
+                    app,
+                    m.bank_ids.first().copied(),
+                    m.ledger_ids.first().copied(),
+                );
 
                 ui.label(
                     egui::RichText::new(m.kind.label_fa())
@@ -118,7 +119,10 @@ fn matches_tab(app: &mut App, ui: &mut egui::Ui, result: &ReconciliationResult) 
                     .truncate(),
                 );
                 if m.kind == mghb_core::models::MatchKind::AmountMismatch {
-                    ui.label(egui::RichText::new(ui_kit::ial(m.amount_bank)).color(ui_kit::kind_color(m.kind)));
+                    ui.label(
+                        egui::RichText::new(ui_kit::ial(m.amount_bank))
+                            .color(ui_kit::kind_color(m.kind)),
+                    );
                 } else {
                     ui.label(ui_kit::ial(m.amount_bank));
                 }
@@ -210,7 +214,10 @@ fn unmatched_ledger_tab(ui: &mut egui::Ui, result: &ReconciliationResult) {
         .num_columns(6)
         .min_col_width(80.0)
         .show(ui, |ui| {
-            header(ui, &["تاریخ", "شماره سند", "شرح", "بدهکار", "بستانکار", "حساب"]);
+            header(
+                ui,
+                &["تاریخ", "شماره سند", "شرح", "بدهکار", "بستانکار", "حساب"],
+            );
             for e in &result.unmatched_ledger {
                 ui.label(e.date.to_persian_string());
                 ui.label(e.doc_no.clone().unwrap_or_else(|| "—".into()));
@@ -265,7 +272,15 @@ fn mismatch_tab(app: &mut App, ui: &mut egui::Ui, result: &ReconciliationResult)
                 .show(ui, |ui| {
                     header(
                         ui,
-                        &["تاریخ بانک", "شرح بانک", "مبلغ بانک", "مبلغ دفتر", "اختلاف", "اطمینان", "شواهد"],
+                        &[
+                            "تاریخ بانک",
+                            "شرح بانک",
+                            "مبلغ بانک",
+                            "مبلغ دفتر",
+                            "اختلاف",
+                            "اطمینان",
+                            "شواهد",
+                        ],
                     );
                     for m in &mismatches {
                         let (b, _l) = resolve_sides(
@@ -307,9 +322,7 @@ fn mismatch_tab(app: &mut App, ui: &mut egui::Ui, result: &ReconciliationResult)
                         );
                         ui.add(
                             egui::Label::new(
-                                egui::RichText::new(m.evidence.join(" | "))
-                                    .weak()
-                                    .small(),
+                                egui::RichText::new(m.evidence.join(" | ")).weak().small(),
                             )
                             .truncate(),
                         );
@@ -334,9 +347,11 @@ fn resolve_sides(
     app: &App,
     bank_idx: Option<usize>,
     ledger_idx: Option<usize>,
-) -> (Option<mghb_core::models::BankTxn>, Option<mghb_core::models::LedgerEntry>) {
+) -> (
+    Option<mghb_core::models::BankTxn>,
+    Option<mghb_core::models::LedgerEntry>,
+) {
     let b = bank_idx.and_then(|i| app.project.bank_txns.get(i).cloned());
-    let l = ledger_idx
-        .and_then(|i| app.project.ledger_entries.get(i).cloned());
+    let l = ledger_idx.and_then(|i| app.project.ledger_entries.get(i).cloned());
     (b, l)
 }

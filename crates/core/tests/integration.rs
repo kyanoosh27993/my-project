@@ -62,13 +62,22 @@ fn test_aggregate_evidence() {
         .collect::<Vec<_>>();
     assert_eq!(agg.len(), 2);
     // کارمزد: ۱۰ ردیف ۲۵٬۰۰۰ ریالی
-    let fee = agg.iter().find(|m| m.amount_bank == 250_000).expect("کارمزد تجمیعی");
+    let fee = agg
+        .iter()
+        .find(|m| m.amount_bank == 250_000)
+        .expect("کارمزد تجمیعی");
     assert_eq!(fee.bank_ids.len(), 10);
-    assert!(fee.evidence.iter().any(|e| e.contains("بازه تراکنش‌های بانکی")));
+    assert!(fee
+        .evidence
+        .iter()
+        .any(|e| e.contains("بازه تراکنش‌های بانکی")));
     assert!(fee.evidence.iter().any(|e| e.contains("کارمزد")));
     assert!(fee.confidence >= 72 && fee.confidence <= 90);
     // کارتخوان: ۶ ردیف با جمع ۱۹٬۸۲۰٬۰۰۰
-    let pos = agg.iter().find(|m| m.amount_bank == 19_820_000).expect("کارتخوان تجمیعی");
+    let pos = agg
+        .iter()
+        .find(|m| m.amount_bank == 19_820_000)
+        .expect("کارتخوان تجمیعی");
     assert_eq!(pos.bank_ids.len(), 6);
     // تجمیعی معکوس: یک تراکنش ↔ سه ثبت
     let rev = result
@@ -91,11 +100,15 @@ fn test_fuzzy_scenario_user_case() {
         .filter(|m| m.kind == mghb_core::models::MatchKind::Fuzzy)
         .collect::<Vec<_>>();
     assert_eq!(fz.len(), 4);
-    let c3 = fz.iter().find(|m| m.amount_bank == 6_100_000).expect("سناریوی ۲۳→۲۶");
-    assert!(c3
-        .evidence
+    let c3 = fz
         .iter()
-        .any(|e| e.contains("اختلاف تاریخ 3 روز")), "شواهد: {:?}", c3.evidence);
+        .find(|m| m.amount_bank == 6_100_000)
+        .expect("سناریوی ۲۳→۲۶");
+    assert!(
+        c3.evidence.iter().any(|e| e.contains("اختلاف تاریخ 3 روز")),
+        "شواهد: {:?}",
+        c3.evidence
+    );
 }
 
 #[test]
@@ -125,10 +138,18 @@ fn test_amount_mismatch_suggested_adjustment() {
         .iter()
         .find(|s| s.amount == 1_250_000)
         .expect("سند سود سپرده");
-    assert!(interest.credit_account.contains("سود"), "got: {}", interest.credit_account);
+    assert!(
+        interest.credit_account.contains("سود"),
+        "got: {}",
+        interest.credit_account
+    );
     // کارمزد ضمانت‌نامه → کارمزد
     let fee = sug.iter().find(|s| s.amount == 25_000).expect("سند کارمزد");
-    assert!(fee.debit_account.contains("کارمزد"), "got: {}", fee.debit_account);
+    assert!(
+        fee.debit_account.contains("کارمزد"),
+        "got: {}",
+        fee.debit_account
+    );
 }
 
 #[test]
@@ -160,7 +181,10 @@ fn test_import_bank_csv_with_different_headers() {
     assert_eq!(parsed.txns[0].deposit, 1_000_000);
     assert_eq!(parsed.txns[1].withdrawal, 350_000);
     // ارقام فارسی تجزیه شده‌اند
-    assert_eq!(parsed.txns[0].date, mghb_core::jalali::JalaliDate::new(1405, 9, 1));
+    assert_eq!(
+        parsed.txns[0].date,
+        mghb_core::jalali::JalaliDate::new(1405, 9, 1)
+    );
 }
 
 #[test]
@@ -176,7 +200,11 @@ fn test_import_bank_csv_without_headers() {
     assert_eq!(parsed.mapping.deposit, Some(2));
     assert_eq!(parsed.mapping.withdrawal, Some(3));
     assert!(
-        parsed.mapping.rationale.iter().any(|r| r.contains("بدون سرستون") || r.contains("محتوا")),
+        parsed
+            .mapping
+            .rationale
+            .iter()
+            .any(|r| r.contains("بدون سرستون") || r.contains("محتوا")),
         "دلایل استنتاج باید ثبت شود: {:?}",
         parsed.mapping.rationale
     );
@@ -201,7 +229,10 @@ fn test_import_cp1256() {
     let (bytes, _, had_err) = encoding_rs::WINDOWS_1256.encode(text);
     assert!(!had_err);
     let parsed = import_bank_bytes(&bytes, "old.csv").expect("واردات CP1256");
-    assert_eq!(parsed.encoding, Some(mghb_core::encoding::Encoding::Windows1256));
+    assert_eq!(
+        parsed.encoding,
+        Some(mghb_core::encoding::Encoding::Windows1256)
+    );
     assert_eq!(parsed.txns.len(), 1);
     assert_eq!(parsed.txns[0].deposit, 5_000_000);
     // متن خام با فرم عربی ذخیره می‌شود؛ موتور تطبیق نرمال‌سازی می‌کند
@@ -280,7 +311,12 @@ fn test_xlsx_date_serial() {
 
 #[test]
 fn test_similarity_thresholds() {
-    assert!(similarity("دریافت از مشتری - فاکتور 1000", "وصول مطالبات مشتری فاکتور 1000") >= 0.3);
+    assert!(
+        similarity(
+            "دریافت از مشتری - فاکتور 1000",
+            "وصول مطالبات مشتری فاکتور 1000"
+        ) >= 0.3
+    );
 }
 
 #[test]
@@ -292,18 +328,50 @@ fn test_kind_source_detection_unused() {
 #[test]
 fn test_aggregate_with_user_date_gap() {
     // ثبت تجمیعی چند روز بعد از آخرین تراکنش بانکی — خواسته صریح کاربر
-    use mghb_core::models::{BankTxn, LedgerEntry};
     use mghb_core::jalali::JalaliDate;
+    use mghb_core::models::{BankTxn, LedgerEntry};
     let bank = vec![
-        BankTxn { id: 0, date: JalaliDate::new(1405, 8, 23), desc: "واریز مشتری ۱".into(), deposit: 4_000_000, withdrawal: 0, reference: None, balance: None, warnings: vec![] },
-        BankTxn { id: 1, date: JalaliDate::new(1405, 8, 24), desc: "واریز مشتری ۲".into(), deposit: 6_500_000, withdrawal: 0, reference: None, balance: None, warnings: vec![] },
+        BankTxn {
+            id: 0,
+            date: JalaliDate::new(1405, 8, 23),
+            desc: "واریز مشتری ۱".into(),
+            deposit: 4_000_000,
+            withdrawal: 0,
+            reference: None,
+            balance: None,
+            warnings: vec![],
+        },
+        BankTxn {
+            id: 1,
+            date: JalaliDate::new(1405, 8, 24),
+            desc: "واریز مشتری ۲".into(),
+            deposit: 6_500_000,
+            withdrawal: 0,
+            reference: None,
+            balance: None,
+            warnings: vec![],
+        },
     ];
-    let ledger = vec![
-        LedgerEntry { id: 0, date: JalaliDate::new(1405, 8, 26), doc_no: None, desc: "وصول تجمیعی مطالبات مشتریان".into(), debit: 0, credit: 10_500_000, account: None, warnings: vec![] },
-    ];
-    let cfg = MatchConfig { aggregate_back_days: 45, ..Default::default() };
+    let ledger = vec![LedgerEntry {
+        id: 0,
+        date: JalaliDate::new(1405, 8, 26),
+        doc_no: None,
+        desc: "وصول تجمیعی مطالبات مشتریان".into(),
+        debit: 0,
+        credit: 10_500_000,
+        account: None,
+        warnings: vec![],
+    }];
+    let cfg = MatchConfig {
+        aggregate_back_days: 45,
+        ..Default::default()
+    };
     let r = reconcile(&bank, &ledger, &cfg);
-    assert_eq!(r.stats.aggregate_b2l, 1, "باید تجمیعی شناسایی شود: {:?}", r.matches);
+    assert_eq!(
+        r.stats.aggregate_b2l, 1,
+        "باید تجمیعی شناسایی شود: {:?}",
+        r.matches
+    );
     assert!(r.unmatched_bank.is_empty());
     assert!(r.unmatched_ledger.is_empty());
 }

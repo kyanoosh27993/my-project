@@ -34,12 +34,7 @@ fn run_app(
         APP_NAME_FA,
         native,
         Box::new(move |cc| {
-            Ok(Box::new(App::new(
-                cc,
-                demo,
-                demo_pdf,
-                screenshot.clone(),
-            )) as Box<dyn eframe::App>)
+            Ok(Box::new(App::new(cc, demo, demo_pdf, screenshot.clone())) as Box<dyn eframe::App>)
         }),
     )
 }
@@ -113,7 +108,7 @@ pub fn run_desktop() -> eframe::Result<()> {
     match run_app(make_opts(first), screenshot.clone(), demo, demo_pdf) {
         Ok(()) => Ok(()),
         Err(first_err) => {
-            crash::push(&format!(
+            crash::push(format!(
                 "رندرکنندهٔ اول ({first_err_renderer}) شکست خورد: {first_err}؛ تلاش با رندرکنندهٔ دوم …",
                 first_err_renderer = if first == eframe::Renderer::Wgpu { "wgpu" } else { "glow" }
             ));
@@ -187,7 +182,8 @@ pub fn run_android(app: android_activity::AndroidApp) {
     if log_paths.is_empty() {
         // fallback: مسیر استاندارد دیتای اپ
         log_paths.push(
-            std::path::PathBuf::from("/data/data/ir.kyanoosh.mghb/files").join(crash::CRASH_LOG_NAME),
+            std::path::PathBuf::from("/data/data/ir.kyanoosh.mghb/files")
+                .join(crash::CRASH_LOG_NAME),
         );
         let _ = std::fs::create_dir_all(log_paths[0].parent().unwrap());
     }

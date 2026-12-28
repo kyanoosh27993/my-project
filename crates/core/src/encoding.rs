@@ -2,7 +2,7 @@
 //!
 //! ترتیب: BOM → UTF-8 سخت‌گیرانه → UTF-16 → ویندوز-۱۲۵۶ → Latin-1.
 
-use encoding_rs::{WINDOWS_1256, UTF_16BE, UTF_16LE};
+use encoding_rs::{UTF_16BE, UTF_16LE, WINDOWS_1256};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,8 +55,18 @@ pub fn decode_bytes(bytes: &[u8]) -> (String, Encoding, Vec<String>) {
         return (s.to_string(), Encoding::Utf8, evidence);
     }
     // UTF-16 بدون BOM: الگوی بایت صفر متناوب
-    let zero_even = bytes.chunks_exact(2).filter(|c| c[0] == 0).count();
-    let zero_odd = bytes.chunks_exact(2).filter(|c| c[1] == 0).count();
+    let zero_even = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|c| c[0] == 0)
+        .count();
+    let zero_odd = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .filter(|c| c[1] == 0)
+        .count();
     let n = bytes.len() / 2;
     if n > 0 {
         if zero_odd > n / 3 {
@@ -82,11 +92,7 @@ pub fn decode_bytes(bytes: &[u8]) -> (String, Encoding, Vec<String>) {
     // آخرین چاره
     evidence.push("رمزگشایی با Latin-1 (بدون خطا تضمین‌شده)".to_string());
     let latin: Vec<u16> = bytes.iter().map(|b| *b as u16).collect();
-    (
-        String::from_utf16_lossy(&latin),
-        Encoding::Latin1,
-        evidence,
-    )
+    (String::from_utf16_lossy(&latin), Encoding::Latin1, evidence)
 }
 
 /// کشف جداکننده CSV از روی خطوط اولیه
@@ -130,7 +136,10 @@ mod tests {
         let (s, enc, _) = decode_bytes(&bytes);
         assert_eq!(enc, Encoding::Windows1256);
         // نرمال‌سازی باید ي عربی را به ی فارسی یکسان‌سازی کند
-        assert!(crate::persian::normalize_text(&s).contains("تاریخ"), "got: {s}");
+        assert!(
+            crate::persian::normalize_text(&s).contains("تاریخ"),
+            "got: {s}"
+        );
     }
 
     #[test]

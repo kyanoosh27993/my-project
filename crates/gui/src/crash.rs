@@ -164,7 +164,8 @@ fn show_windows_dialog(report: &str) {
     };
     let text = format!(
         "برنامه با خطا متوقف شد:\n\n{tail}\n\nگزارش کامل در فایل:\n{}",
-        primary_path().map(|p| p.display().to_string())
+        primary_path()
+            .map(|p| p.display().to_string())
             .unwrap_or_else(|| CRASH_LOG_NAME.to_string())
     );
     // rfd باید در thread اصلی باشد؛ اگر نبودیم، تلاش می‌کنیم و در خطا بی‌صدا رد می‌شویم
@@ -266,7 +267,10 @@ pub fn load_previous() -> Option<String> {
         let tail = if content.len() > 4096 {
             let cut = content.len() - 4096;
             // برش از ابتدای خط
-            let cut = content[cut..].find('\n').map(|p| cut + p + 1).unwrap_or(cut);
+            let cut = content[cut..]
+                .find('\n')
+                .map(|p| cut + p + 1)
+                .unwrap_or(cut);
             &content[cut..]
         } else {
             &content[..]
@@ -339,7 +343,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(CRASH_LOG_NAME);
         set_log_paths(vec![path.clone()]);
-        append_file(&path, "=== کرش برنامه (panic) — تست ===\nپیام: آزمون\n=== پایان گزارش کرش ===\n");
+        append_file(
+            &path,
+            "=== کرش برنامه (panic) — تست ===\nپیام: آزمون\n=== پایان گزارش کرش ===\n",
+        );
         let prev = load_previous().expect("previous crash must load");
         assert!(prev.contains("پیام: آزمون"));
         clear_files();

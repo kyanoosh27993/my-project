@@ -36,7 +36,7 @@ const GRAY: Rgb = Rgb(90, 107, 123);
 const RED: Rgb = Rgb(178, 34, 34);
 const GREEN: Rgb = Rgb(24, 112, 84);
 
-struct Line {
+pub struct Line {
     text: String,
     size: f32,
     color: Rgb,
@@ -164,7 +164,7 @@ fn build_content(project: &Project) -> Vec<Line> {
             v.push(Line::new(
                 format!(
                     "{} «{}» — واریز {} / برداشت {}",
-                    b.date.to_string(),
+                    b.date,
                     b.desc,
                     format_number(b.deposit, true),
                     format_number(b.withdrawal, true)
@@ -179,7 +179,7 @@ fn build_content(project: &Project) -> Vec<Line> {
             v.push(Line::new(
                 format!(
                     "{} «{}» — {} ریال (نیازمند بررسی)",
-                    l.date.to_string(),
+                    l.date,
                     l.desc,
                     format_number(l.amount(), true)
                 ),
@@ -196,7 +196,7 @@ fn build_content(project: &Project) -> Vec<Line> {
                 "{} | {} | {} | {} ریال",
                 s.doc_no,
                 s.kind.label_fa(),
-                s.date.to_string(),
+                s.date,
                 format_number(s.amount, true)
             ),
             10.5,
@@ -228,7 +228,71 @@ fn build_content(project: &Project) -> Vec<Line> {
 /// تولید PDF گزارش در مسیر مشخص
 pub fn write_pdf(path: &Path, project: &Project) -> Result<(), String> {
     let content = build_content(project);
+    render_pdf_lines(path, &content)
+}
 
+/// یک خط متن PDF (برای گزارش‌های دیگر: خروجی فایل اسکن‌شده)
+#[derive(Clone, Debug)]
+pub struct PdfLine {
+    pub text: String,
+    pub size: f32,
+    pub color: (u8, u8, u8),
+    pub weight: f32,
+    pub space_before: f32,
+}
+
+impl From<PdfLine> for Line {
+    fn from(l: PdfLine) -> Self {
+        Line {
+            text: l.text,
+            size: l.size,
+            color: Rgb(l.color.0, l.color.1, l.color.2),
+            weight: l.weight,
+            space_before: l.space_before,
+        }
+    }
+}
+
+/// رنگ‌های استاندارد متن گزارش
+pub const PDF_DARK: (u8, u8, u8) = (26, 39, 51);
+pub const PDF_GRAY: (u8, u8, u8) = (90, 107, 123);
+pub const PDF_RED: (u8, u8, u8) = (178, 34, 34);
+pub const PDF_GREEN: (u8, u8, u8) = (24, 112, 84);
+pub const PDF_BLUE: (u8, u8, u8) = (15, 111, 168);
+pub const PDF_AMBER: (u8, u8, u8) = (160, 106, 0);
+
+/// ساخت خط متن PDF
+pub fn pdf_line(text: impl Into<String>, size: f32, color: (u8, u8, u8)) -> PdfLine {
+    PdfLine {
+        text: text.into(),
+        size,
+        color,
+        weight: 400.0,
+        space_before: 0.0,
+    }
+}
+
+/// ساخت خط بولد
+pub fn pdf_bold(text: impl Into<String>, size: f32, color: (u8, u8, u8)) -> PdfLine {
+    PdfLine {
+        text: text.into(),
+        size,
+        color,
+        weight: 700.0,
+        space_before: 0.0,
+    }
+}
+
+impl PdfLine {
+    /// فاصلهٔ قبل از خط
+    pub fn sp(mut self, s: f32) -> Self {
+        self.space_before = s;
+        self
+    }
+}
+
+/// رندر خطوط متن راست‌چین (bidi واقعی با parley) در PDF
+pub fn render_pdf_lines(path: &Path, content: &[Line]) -> Result<(), String> {
     let mut font_cx = FontContext::default();
     // ثبت فونت وزیرمتن (معمولی و ضخیم)
     font_cx
@@ -242,12 +306,11 @@ pub fn write_pdf(path: &Path, project: &Project) -> Result<(), String> {
     let mut document = Document::new();
     let mut font_cache: HashMap<u64, Font> = HashMap::new();
 
-    let mut page = document
-        .start_page_with(PageSettings::from_wh(A4_W, A4_H).unwrap());
+    let mut page = document.start_page_with(PageSettings::from_wh(A4_W, A4_H).unwrap());
     let mut surface = page.surface();
     let mut y = MARGIN;
 
-    for line in &content {
+    for line in content {
         let text = line.text.clone();
         let mut builder = layout_cx.ranged_builder(&mut font_cx, &text, 1.0, false);
         builder.push_default(parley::StyleProperty::FontFamily(
@@ -257,12 +320,14 @@ pub fn write_pdf(path: &Path, project: &Project) -> Result<(), String> {
         builder.push_default(parley::StyleProperty::LineHeight(
             parley::LineHeight::FontSizeRelative(1.45),
         ));
-        builder.push_default(parley::StyleProperty::FontWeight(
-            parley::FontWeight::new(line.weight),
-        ));
-        builder.push_default(parley::StyleProperty::Brush(
-            rgb::Color::new(line.color.0, line.color.1, line.color.2),
-        ));
+        builder.push_default(parley::StyleProperty::FontWeight(parley::FontWeight::new(
+            line.weight,
+        )));
+        builder.push_default(parley::StyleProperty::Brush(rgb::Color::new(
+            line.color.0,
+            line.color.1,
+            line.color.2,
+        )));
         let mut layout = builder.build(&text);
         layout.break_all_lines(Some(CONTENT_W));
 
@@ -271,8 +336,7 @@ pub fn write_pdf(path: &Path, project: &Project) -> Result<(), String> {
             if y + lh > A4_H - MARGIN {
                 surface.finish();
                 page.finish();
-                page = document
-                    .start_page_with(PageSettings::from_wh(A4_W, A4_H).unwrap());
+                page = document.start_page_with(PageSettings::from_wh(A4_W, A4_H).unwrap());
                 surface = page.surface();
                 y = MARGIN;
             }

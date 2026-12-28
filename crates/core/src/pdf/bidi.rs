@@ -8,14 +8,17 @@
 /// آیا نویسه‌ای از خط عربی/فارسی است؟
 pub fn is_rtl_char(c: char) -> bool {
     matches!(c, '\u{0600}'..='\u{06FF}' | '\u{0750}'..='\u{077F}' | '\u{08A0}'..='\u{08FF}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}')
-        && !matches!(c, '\u{060C}' | '\u{061B}' | '\u{061F}' | '\u{066B}' | '\u{066C}' | '\u{0640}')
+        && !matches!(
+            c,
+            '\u{060C}' | '\u{061B}' | '\u{061F}' | '\u{066B}' | '\u{066C}' | '\u{0640}'
+        )
 }
 
 /// نویسه‌های «چسبیده به زمینه LTR»: ارقام، لاتین و علائم رایج داخل اعداد.
 fn is_ltr_char(c: char) -> bool {
     c.is_ascii_digit()
         || c.is_ascii_alphabetic()
-        || matches!(c, '۰'..='۹' | '٠'..='٩' | '/' | '.' | ',' | ':' | '-' | '+' | '%' | '(' | ')' | '\u{066C}' | '\u{066B}' | '٬' | '٫')
+        || matches!(c, '۰'..='۹' | '٠'..='٩' | '/' | '.' | ',' | ':' | '-' | '+' | '%' | '(' | ')' | '\u{066C}' | '\u{066B}')
 }
 
 /// آینه‌کردن جفت‌براکت‌ها در وارون‌سازی (رفتار استاندارد bidi)
@@ -55,7 +58,8 @@ pub fn fold_presentation_forms(s: &str) -> String {
 
 /// آیا رشته حاوی فرم نمایشی است؟ (سیگنال قوی «متن دیداریِ شکل‌گرفته»)
 pub fn has_presentation_forms(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}'))
+    s.chars()
+        .any(|c| matches!(c, '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}'))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -219,7 +223,11 @@ pub fn order_fragments(frags: &[String], line_rtl: bool) -> String {
             continue;
         }
         let prev = if i > 0 { Some(classes[i - 1]) } else { None };
-        let next = if i + 1 < n { Some(classes[i + 1]) } else { None };
+        let next = if i + 1 < n {
+            Some(classes[i + 1])
+        } else {
+            None
+        };
         match (prev, next) {
             (Some(a), Some(b)) if a == b && a != Dir::Neutral => resolved.push(a),
             _ => resolved.push(if line_rtl { Dir::Rtl } else { Dir::Ltr }),
@@ -254,7 +262,10 @@ pub fn order_fragments(frags: &[String], line_rtl: bool) -> String {
         let mut s = String::new();
         for (k, part) in seq.iter().enumerate() {
             if k > 0 {
-                let prev_num = seq[k - 1].chars().all(|c| c.is_ascii_digit() || matches!(c, '۰'..='۹')) || is_numberish(seq[k - 1]);
+                let prev_num = seq[k - 1]
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, '۰'..='۹'))
+                    || is_numberish(seq[k - 1]);
                 let cur_num = is_numberish(part);
                 if !(prev_num && cur_num) {
                     s.push(' ');
