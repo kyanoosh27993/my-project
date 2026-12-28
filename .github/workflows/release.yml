@@ -121,15 +121,7 @@ jobs:
           profile: pixel_6
           ram-size: 2048M
           disable-animations: true
-          script: |
-            APK=$(ls target/android/*x64*.apk | head -1)
-            adb install -r "$APK"
-            adb shell am start -W -n ir.kyanoosh.mghb/ir.kyanoosh.mghb.MghbActivity
-            sleep 12
-            test -n "$(adb shell pidof ir.kyanoosh.mghb)" || { adb logcat -d | tail -120; exit 1; }
-            adb exec-out screencap -p > emulator.png
-            adb logcat -d > logcat.txt
-            ! grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at" logcat.txt
+          script: bash tools/emulator_smoke.sh "$(ls target/android/*x64*.apk | head -1)" 12 "$PWD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

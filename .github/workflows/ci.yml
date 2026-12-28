@@ -113,28 +113,7 @@ jobs:
           profile: pixel_6
           ram-size: 2048M
           disable-animations: true
-          script: |
-            APK=$(ls apk-out/*.apk | head -1)
-            echo "== install"
-            adb install -r "$APK"
-            echo "== start"
-            adb shell am start -W -n ir.kyanoosh.mghb/ir.kyanoosh.mghb.MghbActivity
-            sleep 12
-            echo "== alive?"
-            PID=$(adb shell pidof ir.kyanoosh.mghb || true)
-            if [ -z "$PID" ]; then echo "برنامه زنده نیست (کرش؟)"; adb logcat -d | grep -E "FATAL EXCEPTION|panic|RustStdoutStderr|UnsatisfiedLinkError|mghb" | tail -80; exit 1; fi
-            echo "pid=$PID"
-            adb shell dumpsys window windows | grep -E "mCurrentFocus|mFocusedApp" || true
-            echo "== screencap"
-            adb exec-out screencap -p > emulator.png
-            ls -la emulator.png
-            echo "== logcat"
-            adb logcat -d > logcat.txt
-            if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at" logcat.txt; then echo "کرش/پانیک در لاگ"; exit 1; fi
-            echo "== crash log from app"
-            adb shell "run-as ir.kyanoosh.mghb cat files/mghb-crash-log.txt" 2>/dev/null || adb shell "cat /sdcard/Android/data/ir.kyanoosh.mghb/files/mghb-crash-log.txt" 2>/dev/null || echo "(فایل کرش نیست — خوب)"
-            echo "== جست‌وجوی گرافیک در لاگ"
-            grep -E "mghb-log|رندرکننده|wgpu" logcat.txt | head -20 || true
+          script: bash tools/emulator_smoke.sh "$(ls apk-out/*.apk | head -1)" 12 "$PWD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
