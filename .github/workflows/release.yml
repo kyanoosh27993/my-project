@@ -74,8 +74,8 @@ jobs:
           SDK="$HOME/android-sdk"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.11902837" > /dev/null
-      - name: نصب xbuild
-        run: cargo install xbuild --locked
+      - name: نصب xbuild (نسخه فعال از گیت‌هاب — نسخه crates.io متوقف است)
+        run: cargo install --git https://github.com/rust-mobile/xbuild --locked xbuild
       - name: ساخت APK اندروید (arm64)
         env:
           ANDROID_HOME: ${{ runner.temp }}/android-sdk
@@ -83,13 +83,16 @@ jobs:
           mv "$HOME/android-sdk" "$RUNNER_TEMP/android-sdk"
           cd crates/gui
           x build --platform android --arch arm64 --release
-          find target -name "*.apk" -exec ls -la {} \;
+          echo "=== خروجی‌های xbuild ==="
+          find target -type f \( -name "*.apk" -o -name "*.aab" \) -exec ls -la {} \;
           mkdir -p ../../bundle
-          APK=$(find target -name "*.apk" | head -1)
-          cp "$APK" ../../bundle/mghb-gui.apk
+          OUT=$(find target -name "*.apk" | head -1)
+          if [ -z "$OUT" ]; then OUT=$(find target -name "*.aab" | head -1); fi
+          if [ -z "$OUT" ]; then echo "خروجی APK/AAB تولید نشد:"; find target -type f | head -30; exit 1; fi
+          cp "$OUT" ../../bundle/$(basename "$OUT")
           cd ../..
           VERSION=$(cat VERSION | tr -d '[:space:]')
-          zip -q "mghb-gui-android-arm64-v${VERSION}.zip" bundle/mghb-gui.apk
+          zip -q "mghb-gui-android-arm64-v${VERSION}.zip" bundle/*
       - uses: actions/upload-artifact@v4
         with:
           name: android-bundle
