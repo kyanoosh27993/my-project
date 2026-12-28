@@ -13,7 +13,7 @@ Thumbs.db
 Sn.txt
 *.token
 
-# crash dumps
-core
-core.*
+# crash dumps (root only)
+/core
+/core.*
 *.dmp
