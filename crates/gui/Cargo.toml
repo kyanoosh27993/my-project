@@ -1,0 +1,29 @@
+[package]
+name = "mghb-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "رابط گرافیکی فارسی (راست‌به‌چپ) برای «مغایرت‌گیری هوشمند بانکی»"
+
+[[bin]]
+name = "mghb-gui"
+path = "src/main.rs"
+
+[dependencies]
+mghb-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+eframe = { version = "0.38", default-features = false, features = [
+    "default_fonts",
+    "wgpu",
+    "glow",
+    "accesskit",
+    "x11",
+    "wayland",
+    "android-game-activity",
+] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rfd = "0.15"
