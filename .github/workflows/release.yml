@@ -64,7 +64,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: نصب وابستگی سیستمی
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip llvm
       - name: نصب SDK و NDK اندروید
         run: |
           curl -sSfL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdtools.zip
