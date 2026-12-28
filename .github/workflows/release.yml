@@ -83,14 +83,14 @@ jobs:
           mv "$HOME/android-sdk" "$RUNNER_TEMP/android-sdk"
           cd crates/gui
           x build --platform android --arch arm64 --release
+          cd ../..
           echo "=== خروجی‌های xbuild ==="
           find target -type f \( -name "*.apk" -o -name "*.aab" \) -exec ls -la {} \;
-          mkdir -p ../../bundle
+          mkdir -p bundle
           OUT=$(find target -name "*.apk" | head -1)
           if [ -z "$OUT" ]; then OUT=$(find target -name "*.aab" | head -1); fi
           if [ -z "$OUT" ]; then echo "خروجی APK/AAB تولید نشد:"; find target -type f | head -30; exit 1; fi
-          cp "$OUT" ../../bundle/$(basename "$OUT")
-          cd ../..
+          cp "$OUT" bundle/$(basename "$OUT")
           VERSION=$(cat VERSION | tr -d '[:space:]')
           zip -q "mghb-gui-android-arm64-v${VERSION}.zip" bundle/*
       - uses: actions/upload-artifact@v4
