@@ -77,7 +77,10 @@ for A in $MGHB_ARCHS; do
     *) die "معماری نامعتبر: $A";;
   esac
   log "x build --arch $XARCH (release) …"
-  (cd "$GUI" && x build --platform android --arch "$XARCH" --release)
+  # -v: خطای مرحلهٔ «Create apk» را نشان می‌دهد (xbuild بدون verbose آن را می‌بلعد)
+  if ! (cd "$GUI" && RUST_LOG=info x build -v --platform android --arch "$XARCH" --release); then
+    die "x build ناموفق (خروجی verbose بالا)"
+  fi
   SRC="$GUI/target/x/release/android/$XARCH/apk/mghb-gui.apk"
   [ -f "$SRC" ] || SRC="$(ls -t "$GUI"/target/x/release/android/"$XARCH"/*.apk 2>/dev/null | head -1)"
   [ -f "$SRC" ] || die "APK xbuild برای $XARCH پیدا نشد"

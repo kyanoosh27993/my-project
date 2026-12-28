@@ -152,7 +152,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, bp: Breakpoint, t: crate::theme::T
         Col::fill("بدهکار", 1.6),
         Col::fill("بستانکار", 1.6),
         Col::fixed("مبلغ", 104.0),
-        Col::fixed("اطمینان", 72.0),
+        Col::fixed("اطمینان", 96.0),
     ];
     let reserved = 150.0;
     let h = (ui.available_height() - reserved).max(96.0);
@@ -192,13 +192,13 @@ fn tab_matches(
     detail: &mut Option<String>,
 ) {
     let cols = vec![
-        Col::fixed("نوع", 96.0),
+        Col::fixed("نوع", 160.0),
         Col::fixed("تاریخ بانک", 86.0),
         Col::fill("شرح بانک", 3.0),
         Col::fixed("تاریخ دفتر", 86.0),
         Col::fill("شرح دفتر", 2.0),
         Col::fixed("مبلغ", 104.0),
-        Col::fixed("اطمینان", 72.0),
+        Col::fixed("اطمینان", 96.0),
     ];
     let rows = res.matches.len();
     let mut state = std::mem::take(&mut app.review.table);
