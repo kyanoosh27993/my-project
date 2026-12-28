@@ -54,7 +54,6 @@ jobs:
   android-apk:
     needs: test
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -62,7 +61,8 @@ jobs:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
       - name: نصب وابستگی سیستمی
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip
+        # llvm برای llvm-readobj لازم است (xbuild هنگام ساخت APK وابستگی‌های so را می‌خواند)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip llvm
       - name: نصب xbuild (نسخه فعال از گیت‌هاب — نسخه crates.io متوقف است)
         run: cargo install --git https://github.com/rust-mobile/xbuild --locked xbuild
       - name: ساخت APK اندروید (arm64)
