@@ -149,7 +149,7 @@ fn header_match(header: &str, syns: &[&str]) -> bool {
 
 // ---------- خواندن خام ----------
 
-use calamine::{open_workbook_auto_from_rs, Data, Reader};
+use calamine::{Data, Reader};
 
 fn cell_to_string(c: &Data) -> String {
     match c {
@@ -259,7 +259,6 @@ struct ContentScores {
 }
 
 fn content_scores(table: &RawTable, start_row: usize, col: usize) -> ContentScores {
-    let mut total = 0usize;
     let mut date_hits = 0usize;
     let mut amount_hits = 0usize;
     let mut text_len_sum = 0usize;

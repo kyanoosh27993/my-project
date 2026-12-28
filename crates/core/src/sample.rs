@@ -12,6 +12,7 @@ pub struct SampleDataset {
     pub ledger: Vec<LedgerEntry>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn bank_row(
     id: usize,
     y: i32,
@@ -34,6 +35,7 @@ fn bank_row(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn ledger_row(
     id: usize,
     y: i32,

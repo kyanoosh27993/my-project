@@ -13,7 +13,7 @@ use krilla::page::PageSettings;
 use krilla::paint::Fill;
 use krilla::text::{Font, GlyphId, KrillaGlyph};
 use krilla::Document;
-use parley::{BaseDirection, FontContext, LayoutContext};
+use parley::{FontContext, LayoutContext};
 
 use crate::models::MatchKind;
 use crate::persian::{format_number, to_persian_digits};
@@ -308,7 +308,7 @@ pub fn write_pdf(path: &Path, project: &Project) -> Result<(), String> {
                     }
                     for g in cluster.glyphs() {
                         glyphs.push(KrillaGlyph::new(
-                            GlyphId::new(g.id as u32),
+                            GlyphId::new(g.id),
                             g.advance / font_size,
                             g.x / font_size,
                             g.y / font_size,

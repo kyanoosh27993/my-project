@@ -469,7 +469,7 @@ fn find_subset_dfs(
         .map(|(i, c)| (c.amount, i))
         .filter(|(a, _)| *a > 0 && *a <= target)
         .collect();
-    items.sort_by(|a, b| b.0.cmp(&a.0));
+    items.sort_by_key(|a| std::cmp::Reverse(a.0));
     fn dfs(
         items: &[(i64, usize)],
         pos: usize,
@@ -550,10 +550,6 @@ fn pass_aggregate(bank: &[BankTxn], ledger: &[LedgerEntry], cfg: &MatchConfig, w
             }
             w.used_ledger[l.id] = true;
             let mut evidence = Vec::new();
-            let dates: Vec<JalaliDate> = idxs
-                .iter()
-                .map(|&bi| bank[bi].date)
-                .collect();
             evidence.push(format!(
                 "مجموع {} تراکنش بانکی ({}) = {} ریال ↔ ثبت دفتری {} ریال مورخ {} «{}»",
                 idxs.len(),

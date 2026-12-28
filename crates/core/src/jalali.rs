@@ -115,6 +115,12 @@ pub struct JalaliDate {
     pub d: u8,
 }
 
+impl std::fmt::Display for JalaliDate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:04}/{:02}/{:02}", self.y, self.m, self.d)
+    }
+}
+
 impl JalaliDate {
     pub const fn new(y: i32, m: u8, d: u8) -> Self {
         JalaliDate { y, m, d }
@@ -195,10 +201,6 @@ impl JalaliDate {
         NAMES[idx.min(6)]
     }
 
-    pub fn to_string(&self) -> String {
-        format!("{:04}/{:02}/{:02}", self.y, self.m, self.d)
-    }
-
     pub fn to_persian_string(&self) -> String {
         let s = format!("{:04}/{:02}/{:02}", self.y, self.m, self.d);
         crate::persian::to_persian_digits(&s)
@@ -260,10 +262,10 @@ impl JalaliDate {
             let c: i64 = parts[2].parse().ok()?;
             // اگر عدد اول بین 1200 و 1500 بود جلالی است (در parse بالا امتحان شد)؛
             // در غیر این صورت میلادی فرض می‌کنیم (yyyy-mm-dd یا dd/mm/yyyy)
-            if a >= 1900 && a <= 2200 && (1..=12).contains(&b) && (1..=31).contains(&c) {
+            if (1900..=2200).contains(&a) && (1..=12).contains(&b) && (1..=31).contains(&c) {
                 return Some(Self::from_gregorian(a as i32, b as u8, c as u8));
             }
-            if (1..=31).contains(&a) && (1..=12).contains(&b) && a >= 1900 && a <= 2200 {
+            if (1..=31).contains(&a) && (1..=12).contains(&b) && (1900..=2200).contains(&a) {
                 // mm/dd/yyyy نادر — از dd/mm نمی‌توان مطمئن بود؛ فقط سال-محور میلادی را می‌پذیریم
             }
         }
@@ -298,12 +300,6 @@ impl JalaliDate {
             return None;
         }
         Some(JalaliDate { y, m, d })
-    }
-}
-
-impl std::fmt::Display for JalaliDate {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.to_string())
     }
 }
 

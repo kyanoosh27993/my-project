@@ -112,7 +112,7 @@ pub fn suggest_entries(
     result: &ReconciliationResult,
     rules: &[SuggestRule],
     bank: &[BankTxn],
-    ledger: &[LedgerEntry],
+    _ledger: &[LedgerEntry],
 ) -> Vec<SuggestedEntry> {
     let mut out = Vec::new();
     let mut counter = 1usize;
