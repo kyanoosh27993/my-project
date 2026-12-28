@@ -39,6 +39,10 @@ D8="$BT/d8"; APKSIGNER="$BT/apksigner"; ZIPALIGN="$BT/zipalign"; AAPT="$BT/aapt"
 PLATFORM_JAR="$(ls -d "$ANDROID_HOME"/platforms/android-* 2>/dev/null | sort -V | tail -1)/android.jar"
 [ -f "$PLATFORM_JAR" ] || die "platforms/android-*/android.jar نیست"
 command -v x >/dev/null || die "x (xbuild) نصب نیست: cargo install --git https://github.com/rust-mobile/xbuild --locked xbuild"
+# xbuild به llvm-readobj (بستهٔ llvm) برای فهرست وابستگی‌های .so نیاز دارد؛ بدون آن «Create apk»
+# بی‌پیام شکست می‌خورد (باگ CI قبلی: بستهٔ llvm فقط metapackage بود).
+command -v llvm-readobj >/dev/null || command -v llvm-readelf >/dev/null || command -v readelf >/dev/null || die "llvm-readobj/readelf نیست (apt install llvm)"
+command -v clang >/dev/null || die "clang نیست (apt install clang) — xbuild لینکر اندروید است"
 
 # --- ۱) javac ----------------------------------------------------------------
 log "javac MghbActivity …"
@@ -81,11 +85,18 @@ for A in $MGHB_ARCHS; do
   if ! (cd "$GUI" && RUST_LOG=info x build -v --platform android --arch "$XARCH" --release); then
     die "x build ناموفق (خروجی verbose بالا)"
   fi
-  SRC="$GUI/target/x/release/android/$XARCH/apk/mghb-gui.apk"
-  [ -f "$SRC" ] || SRC="$(ls -t "$GUI"/target/x/release/android/"$XARCH"/*.apk 2>/dev/null | head -1)"
-  [ -f "$SRC" ] || die "APK xbuild برای $XARCH پیدا نشد"
+  # xbuild خروجی را در <workspace-root>/target/x/release/android/ می‌گذارد (x64/ و arm64/ زیرپوشه‌اند
+  # وقتی چند معماری) — هم crates/gui/target و هم ریشهٔ workspace را می‌گردیم
+  WS="$ROOT"
+  # (ls برای الگوی بدون تطابق exit≠0 می‌دهد؛ با pipefail+set -e باید ببلعیم)
+  SRC="$( { ls -t "$GUI"/target/x/release/android/"$XARCH"/*.apk "$GUI"/target/x/release/android/*.apk \
+               "$WS"/target/x/release/android/"$XARCH"/*.apk "$WS"/target/x/release/android/*.apk 2>/dev/null || true; } | head -1 )"
+  [ -n "$SRC" ] && [ -f "$SRC" ] || die "APK xbuild برای $XARCH پیدا نشد (target/x/release/android/*.apk)"
+  # اگر قبلاً dex تزریق شده (build قبلی)، از APK تازه xbuild شروع می‌کنیم: dex را برمی‌داریم
+  log "پایه: $SRC"
   APK="$OUT/mghb-$VERSION-android-$A.apk"
   cp "$SRC" "$WORK/base.apk"
+  zip -q -d "$WORK/base.apk" "classes.dex" 2>/dev/null || true
   # ۴) تزریق dex
   (cd "$DEX" && zip -q -j "$WORK/base.apk" classes.dex) || die "تزریق dex ناموفق"
   # ۵) zipalign

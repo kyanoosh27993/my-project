@@ -86,7 +86,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: نصب وابستگی سیستمی
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip unzip llvm
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip unzip llvm clang lld
       - name: نصب xbuild (نسخهٔ فعال از گیت‌هاب)
         run: cargo install --git https://github.com/rust-mobile/xbuild --locked xbuild
       - name: ساخت APK x64 (برای امولاتور) با dex
