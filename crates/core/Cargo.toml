@@ -1,0 +1,17 @@
+[package]
+name = "mghb-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "هسته موتور مغایرت‌گیری هوشمند بانکی (جلالی، ریال، تطبیق هوشمند، تجمیعی)"
+
+[dependencies]
+calamine = "0.41.0"
+csv = "1.4.0"
+encoding_rs = "0.8.44"
+krilla = "0.8.2"
+parley = "0.14.0"
+rust_xlsxwriter = "0.107.0"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
