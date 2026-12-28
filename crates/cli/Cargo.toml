@@ -1,0 +1,16 @@
+[package]
+name = "mghb-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "خط فرمان مغایرت‌گیری هوشمند بانکی"
+
+[[bin]]
+name = "mghb"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+encoding_rs = "0.8.44"
+mghb-core = { path = "../core" }
+rust_xlsxwriter = "0.107.0"
