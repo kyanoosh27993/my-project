@@ -10,6 +10,11 @@ description = "رابط گرافیکی فارسی (راست‌به‌چپ) بر�
 name = "mghb-gui"
 path = "src/main.rs"
 
+[lib]
+name = "mghb_gui"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 mghb-core = { path = "../core" }
 serde.workspace = true
@@ -27,3 +32,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd = "0.15"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["game-activity"] }

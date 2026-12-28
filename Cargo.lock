@@ -2206,6 +2206,7 @@ dependencies = [
 name = "mghb-gui"
 version = "1.0.0"
 dependencies = [
+ "android-activity",
  "eframe",
  "image",
  "mghb-core",

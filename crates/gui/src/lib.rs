@@ -1,0 +1,16 @@
+//! کتابخانه رابط گرافیکی — معماری دسکتاپ (باینری) و اندروید (cdylib).
+//!
+//! روی اندروید، xbuild این کرت را به‌صورت cdylib می‌بندد و نقطه ورود
+//! `android_main` (مصوبه D1 — مسیر توصیه‌شده eframe/winit) فراخوانی می‌شود.
+
+pub mod app;
+pub mod entry;
+pub mod screens;
+pub mod ui_kit;
+
+/// نقطه ورود اندروید — GameActivity از طریق android-activity
+#[cfg(target_os = "android")]
+#[no_mangle]
+fn android_main(app: android_activity::AndroidApp) {
+    entry::run_android(app);
+}
