@@ -74,7 +74,7 @@ pub fn run_android(app: android_activity::AndroidApp) {
         android_app: Some(app),
         ..make_opts(eframe::Renderer::Glow)
     };
-    if let Err(err) = run_app(opts, None, false) {
+    if let Err(err) = run_app(opts, None, false, false) {
         eprintln!("خطای اجرای اندروید: {err}");
     }
 }

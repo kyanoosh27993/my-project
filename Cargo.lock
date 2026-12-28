@@ -2413,7 +2413,7 @@ dependencies = [
 
 [[package]]
 name = "mghb-cli"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "clap",
  "encoding_rs",
@@ -2423,7 +2423,7 @@ dependencies = [
 
 [[package]]
 name = "mghb-core"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "calamine",
  "csv",
@@ -2439,7 +2439,7 @@ dependencies = [
 
 [[package]]
 name = "mghb-gui"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "android-activity",
  "eframe",
