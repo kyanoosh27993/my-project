@@ -35,9 +35,17 @@ def derive(src: Path, dst: Path) -> None:
         hmtx[g] = (tab, hmtx[g][1])
 
     # ۲) رقم ASCII → گلیف رقم فارسی (همهٔ زیرجدول‌های cmap)
+    #    و جداکننده‌ها: ',' → ٬ (هزارگان)، '.' → ٫ (اعشار)، '%' → ٪ (درصد)
+    #    (این نویسه‌های ASCII در قطعهٔ LTR عددی جهت درست دارند و اکنون شکل فارسی دارند)
     for table in font["cmap"].tables:
         for d in range(10):
             table.cmap[0x30 + d] = cmap[0x06F0 + d]
+        if 0x066C in cmap and 0x2C in table.cmap:
+            table.cmap[0x2C] = cmap[0x066C]
+        if 0x066B in cmap and 0x2E in table.cmap:
+            table.cmap[0x2E] = cmap[0x066B]
+        if 0x066A in cmap and 0x25 in table.cmap:
+            table.cmap[0x25] = cmap[0x066A]
 
     # ۳) نام خانواده — نام PostScript (6) و Identifiers نمی‌توانند فاصله داشته باشند
     suffix = "Num" if "Regular" in src.name else "Num"

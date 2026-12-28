@@ -2,16 +2,21 @@
 //!
 //! روی اندروید، xbuild این کرت را به‌صورت cdylib می‌بندد و نقطه ورود
 //! `android_main` (مصوبه D1 — مسیر توصیه‌شده eframe/winit) فراخوانی می‌شود.
+//!
+//! ساختار v3: `theme` (توکن‌ها) → `icons`/`aurora`/`rtl` (زیربنا) → `widgets`/`table`/`editors` (ویجت‌ها)
+//! → `shell` (پوسته) → `pages/*` (صفحه‌ها) → `app` (وضعیت) → `entry` (نقاط ورود).
 
 pub mod app;
 pub mod aurora;
 pub mod crash;
+pub mod editors;
 pub mod entry;
 pub mod icons;
+pub mod pages;
 pub mod rtl;
-pub mod screens;
+pub mod shell;
+pub mod table;
 pub mod theme;
-pub mod ui_kit;
 pub mod widgets;
 
 /// نقطه ورود اندروید — NativeActivity از طریق android-activity

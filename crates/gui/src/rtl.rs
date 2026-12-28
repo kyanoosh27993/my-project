@@ -792,3 +792,23 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod ellipsis_probe {
+    use super::*;
+    #[test]
+    fn probe() {
+        for s in [
+            "ابتقال وجه از بانک …",
+            "… ابتقال",
+            "درایور متوسط سیستم-۱ …",
+            "کارتخوان ۱۲۳۴۵۶ …",
+        ] {
+            let segs = segments(s);
+            eprintln!(
+                "{s:?} => {:?}",
+                segs.iter().map(|g| (g.text, g.dir)).collect::<Vec<_>>()
+            );
+        }
+    }
+}

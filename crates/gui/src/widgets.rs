@@ -157,29 +157,71 @@ pub fn num_right(
     resp
 }
 
-/// متن راست‌چین در عرض مشخص با بریدن «…»
+/// متن راست‌چین در عرض مشخص؛ اگر جا نشد از انتها (سمت چپ بصری) بریده می‌شود و «…» در لبهٔ چپ کشیده می‌شود.
+/// (نویسهٔ «…» در انتهای رشته با رقم‌ها ادغام می‌شود و وسط خط می‌افتد؛ پس جدا کشیده می‌شود.)
 pub fn label_right(ui: &mut Ui, text: &str, width: f32, size: f32, color: Color32) -> Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, size * 1.6), Sense::hover());
-    let fid = font(size);
-    let mut shown = text.to_string();
-    if rtl::measure(ui.ctx(), &shown, fid.clone()).x > width - 2.0 {
-        while !shown.is_empty()
-            && rtl::measure(ui.ctx(), &format!("{shown}…"), fid.clone()).x > width - 2.0
-        {
-            shown.pop();
-        }
-        shown.push('…');
+    paint_text_right(ui, rect, text, font(size), color);
+    resp
+}
+
+/// ترسیم متن راست‌چین در مستطیل با بریدن و «…» مجزا در لبهٔ چپ؛ true اگر بریده شد
+pub fn paint_text_right(
+    ui: &Ui,
+    rect: egui::Rect,
+    text: &str,
+    fid: egui::FontId,
+    color: Color32,
+) -> bool {
+    let ctx = ui.ctx().clone();
+    let line = rtl::layout_line(&ctx, text, fid.clone(), color);
+    if line.size.x <= rect.width() {
+        rtl::paint_line_at(
+            &ui.painter().with_clip_rect(rect),
+            egui::pos2(
+                rect.right() - line.size.x,
+                rect.center().y - line.size.y / 2.0,
+            ),
+            &line,
+        );
+        return false;
     }
-    let line = rtl::layout_line(ui.ctx(), &shown, fid, color);
-    rtl::paint_line(
-        ui,
+    let ell = rtl::layout_line(&ctx, "…", fid.clone(), color);
+    let budget = rect.width() - ell.size.x - 3.0;
+    // برش با جست‌وجوی دودویی روی نویسه‌ها
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let full_len = text.len();
+    let fits = |n: usize| -> bool {
+        let end = chars.get(n).map(|(i, _)| *i).unwrap_or(full_len);
+        rtl::measure(&ctx, &text[..end], fid.clone()).x <= budget
+    };
+    let (mut lo, mut hi) = (0usize, chars.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if fits(mid) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    let end = chars.get(lo).map(|(i, _)| *i).unwrap_or(full_len);
+    let head = &text[..end];
+    let line = rtl::layout_line(&ctx, head, fid, color);
+    let p = ui.painter().with_clip_rect(rect);
+    rtl::paint_line_at(
+        &p,
         egui::pos2(
             rect.right() - line.size.x,
             rect.center().y - line.size.y / 2.0,
         ),
         &line,
     );
-    resp
+    rtl::paint_line_at(
+        &p,
+        egui::pos2(rect.left(), rect.center().y - ell.size.y / 2.0),
+        &ell,
+    );
+    true
 }
 
 /// متن با اندازه/رنگ
@@ -472,6 +514,40 @@ pub fn chip(ui: &mut Ui, text: &str, tone: Tone, selected: bool) -> Response {
     resp
 }
 
+/// چیپ با سقف عرض: اگر متن جا نشد بریده می‌شود و «…» در لبهٔ چپ چیپ می‌نشیند
+pub fn chip_max(ui: &mut Ui, text: &str, tone: Tone, selected: bool, max_w: f32) -> Response {
+    let ctx = ui.ctx().clone();
+    let t = tokens(&ctx);
+    let glyph = tone.glyph();
+    let size = t.type_.small;
+    let text_full = format!("{glyph} {text}");
+    let tw = text_w(&ctx, &text_full, size, false);
+    let h = if t.mobile { 34.0 } else { 26.0 };
+    let w = (20.0 + tw).min(max_w.max(60.0));
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+    let hov = ctx.animate_bool_with_time(resp.id, resp.hovered(), 0.08);
+    let base = if selected {
+        theme::with_alpha(t.accent, 0.18)
+    } else {
+        t.hover
+    };
+    let fill = theme::mix(base, t.pressed, hov);
+    ui.painter().rect_filled(rect, t.r_chip(), fill);
+    let (stroke, color) = if selected {
+        (Stroke::new(1.0, t.accent), t.accent)
+    } else {
+        (Stroke::new(1.0, t.card_border), t.text2)
+    };
+    ui.painter()
+        .rect_stroke(rect, t.r_chip(), stroke, egui::StrokeKind::Middle);
+    let text_r = egui::Rect::from_min_max(
+        egui::pos2(rect.left() + 8.0, rect.top()),
+        egui::pos2(rect.right() - 10.0, rect.bottom()),
+    );
+    let _ = paint_text_right(ui, text_r, &text_full, font(size), color);
+    resp
+}
+
 /// چیپ وضعیت (غیرتعاملی): نقطه رنگ + متن
 pub fn status(ui: &mut Ui, text: &str, tone: Tone) -> Response {
     let ctx = ui.ctx().clone();
@@ -571,8 +647,10 @@ pub fn card<R>(
         Vec2::new(width, if height > 0.0 { height } else { f32::NAN }),
         |ui| {
             let frame = t.frame_card().inner_margin(egui::Margin::symmetric(16, 14));
+            let inner_w = ui.available_width();
             let r = frame.show(ui, |ui| {
-                ui.set_width(ui.available_width());
+                // عرض ثابتِ همین بلوک (نه available_width ردیف RTL که کل عرض باقی‌مانده است)
+                ui.set_width(inner_w - 32.0);
                 if height > 0.0 {
                     ui.set_min_height(height - 28.0);
                 }
@@ -673,6 +751,41 @@ pub fn section_title(ui: &mut Ui, text: &str) -> Response {
 /// فاصلهٔ استاندارد
 pub fn gap(ui: &mut Ui, n: usize) {
     ui.add_space(theme::SPACE[n.min(6)]);
+}
+
+/// ناحیهٔ فرعی با ابعاد معلوم: مستطیل در والد تخصیص می‌یابد (cursor جلو می‌رود) و یک Ui تازه برمی‌گردد.
+/// (new_child تنها max_rect می‌دهد و در والد چیزی تخصیص نمی‌دهد → با آن ردیف‌ها روی هم می‌افتند!)
+pub fn sub_ui(ui: &mut Ui, size: Vec2) -> (Ui, Response) {
+    let width = size.x.max(0.0).min(ui.available_width().max(0.0));
+    let height = if size.y.is_finite() {
+        size.y.max(0.0)
+    } else {
+        ui.available_height().max(0.0)
+    };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    (child, resp)
+}
+
+/// ناحیهٔ فرعی LTR (برای ویجت‌های بومی egui مثل DragValue که در RTL خراب می‌شوند)
+pub fn sub_ui_ltr(ui: &mut Ui, size: Vec2) -> (Ui, Response) {
+    let width = size.x.max(0.0).min(ui.available_width().max(0.0));
+    let height = if size.y.is_finite() {
+        size.y.max(0.0)
+    } else {
+        ui.available_height().max(0.0)
+    };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
+    let child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    (child, resp)
 }
 
 /// ردیف راست‌به‌چپ با ارتفاع معلوم — تنها راه امن RTL در egui:
@@ -1048,6 +1161,112 @@ pub fn ring(ui: &mut Ui, value: f32, size: f32, color: Color32) -> (egui::Rect, 
 }
 
 // ---------------------------------------------------------------------------
+// پیام‌های شناور (Toast)
+// ---------------------------------------------------------------------------
+
+/// نوار پیام‌ها: پایین-وسط بالای داک؛ ورود ۲۰۰ms؛ ماندن ۴ ثانیه (خطا: ماندگار تا بسته شود)
+pub fn toasts(ctx: &egui::Context, toasts: &mut Vec<crate::app::Toast>) {
+    use crate::app::ToastKind;
+    if toasts.is_empty() {
+        return;
+    }
+    let t = tokens(ctx);
+    let mut close: Vec<usize> = Vec::new();
+    let mobile = t.mobile;
+    egui::Area::new(egui::Id::unique("mghb-toasts"))
+        .order(egui::Order::Foreground)
+        .anchor(
+            egui::Align2::CENTER_BOTTOM,
+            egui::vec2(0.0, if mobile { -70.0 } else { -96.0 }),
+        )
+        .fade_in(true)
+        .show(ctx, |ui| {
+            ui.set_max_width(if mobile { 340.0 } else { 440.0 });
+            ui.spacing_mut().item_spacing.y = 8.0;
+            for (i, toast) in toasts.iter_mut().enumerate() {
+                let alpha = (toast.age / 0.2).min(1.0)
+                    * match toast.kind {
+                        ToastKind::Error => 1.0,
+                        _ => 1.0 - ((toast.age - 5.6) / 0.4).clamp(0.0, 1.0),
+                    };
+                if alpha <= 0.0 {
+                    continue;
+                }
+                let tone = match toast.kind {
+                    ToastKind::Info => Tone::Info,
+                    ToastKind::Success => Tone::Ok,
+                    ToastKind::Error => Tone::Bad,
+                };
+                let (icon, _) = match toast.kind {
+                    ToastKind::Info => (Icon::Info, ()),
+                    ToastKind::Success => (Icon::Ok, ()),
+                    ToastKind::Error => (Icon::Error, ()),
+                };
+                let frame = t
+                    .frame_float()
+                    .inner_margin(egui::Margin::symmetric(12, 10));
+                let width = if mobile { 320.0 } else { 420.0 };
+                let text_h = ui.fonts_mut(|f| {
+                    f.layout_job(egui::text::LayoutJob::single_section(
+                        toast.text.clone(),
+                        egui::text::TextFormat::simple(font(t.type_.body), t.text1),
+                    ))
+                    .rect
+                    .height()
+                });
+                let _ = text_h;
+                let lines = rtl::wrap(ctx, &toast.text, font(t.type_.body), t.text1, width - 56.0);
+                let row_h = rtl::ctx_row_height(ctx, &font(t.type_.body));
+                let h = (lines.len().max(1) as f32 * row_h + 20.0).max(44.0);
+                let alpha_c = |c: Color32| theme::with_alpha(c, alpha);
+                let resp = frame.show(ui, |ui| {
+                    ui.push_id(egui::Id::unique("toast").with(i), |ui| {
+                        let _ = i;
+                        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, h), Sense::hover());
+                        let p = ui.painter().clone();
+                        // متن چندخطی RTL
+                        let wrapped = rtl::label_wrapped_width(
+                            ui,
+                            &toast.text,
+                            font(t.type_.body),
+                            alpha_c(t.text1),
+                            width - 60.0,
+                            egui::Align::Min,
+                        );
+                        let _ = wrapped;
+                        let icon_r = egui::Rect::from_center_size(
+                            egui::pos2(rect.right() - 18.0, rect.top() + 20.0),
+                            Vec2::splat(18.0),
+                        );
+                        icon.paint(&p, icon_r, alpha_c(t.tone(tone)), 1.75);
+                        if toast.kind == ToastKind::Error {
+                            let cr = egui::Rect::from_center_size(
+                                egui::pos2(rect.left() + 16.0, rect.top() + 20.0),
+                                Vec2::splat(24.0),
+                            );
+                            if ui
+                                .interact(cr, ui.scope_id().with("close"), Sense::click())
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .clicked()
+                            {
+                                close.push(i);
+                            }
+                            Icon::Close.paint(&p, cr, alpha_c(t.text2), 1.75);
+                        }
+                        rect
+                    })
+                });
+                let _ = resp;
+            }
+        });
+    if !close.is_empty() {
+        for i in close.into_iter().rev() {
+            toasts.remove(i.min(toasts.len() - 1));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // اسکلتن (شیمر) و پیام‌ها
 // ---------------------------------------------------------------------------
 
@@ -1157,4 +1376,72 @@ mod rtl_tests {
             "right to left order"
         );
     }
+}
+
+/// ردیف «فایل اسکن‌شده»: آیکن منبع در لبهٔ راست، نام و متا راست‌چین کنار آن، نقطهٔ وضعیت در لبهٔ چپ.
+/// همه‌چیز نسبت به مستطیل ردیف ترسیم می‌شود (هیچ وابستگی به cursor در Ui راست‌به‌چپ).
+pub struct FileRow<'a> {
+    pub name: &'a str,
+    pub meta: Option<&'a str>,
+    pub kind_icon: Icon,
+    pub tone: Tone,
+    pub selected: bool,
+}
+
+/// برمی‌گرداند پاسخ کلیک ردیف
+pub fn file_row(ui: &mut Ui, height: f32, row: &FileRow<'_>) -> Response {
+    let t = tokens(ui.ctx());
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::click());
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if row.selected || resp.hovered() {
+        ui.painter().rect_filled(
+            r,
+            t.r_button(),
+            if row.selected {
+                theme::with_alpha(t.accent, 0.16)
+            } else {
+                t.hover
+            },
+        );
+        if row.selected {
+            let bar = egui::Rect::from_min_max(
+                egui::pos2(r.right() - 3.0, r.top() + 6.0),
+                egui::pos2(r.right(), r.bottom() - 6.0),
+            );
+            ui.painter().rect_filled(bar, t.r_chip(), t.accent);
+        }
+    }
+    let icon_c = egui::pos2(r.right() - 16.0, r.center().y);
+    Icon::paint(
+        row.kind_icon,
+        ui.painter(),
+        egui::Rect::from_center_size(icon_c, Vec2::new(18.0, 18.0)),
+        t.text2,
+        1.75,
+    );
+    let dot_c = egui::pos2(r.left() + 12.0, r.center().y);
+    ui.painter().circle_filled(dot_c, 4.0, t.tone(row.tone));
+    // ناحیهٔ متن: از لبهٔ چپ نقطه تا لبهٔ راست آیکن
+    let text_r = egui::Rect::from_min_max(
+        egui::pos2(r.left() + 26.0, r.top()),
+        egui::pos2(r.right() - 32.0, r.bottom()),
+    );
+    match row.meta {
+        Some(m) => {
+            let name_r = egui::Rect::from_min_max(
+                text_r.min,
+                egui::pos2(text_r.right(), r.top() + r.height() * 0.52),
+            );
+            let meta_r = egui::Rect::from_min_max(
+                egui::pos2(text_r.left(), r.top() + r.height() * 0.52),
+                text_r.max,
+            );
+            paint_text_right(ui, name_r, row.name, font(t.type_.body), t.text1);
+            paint_text_right(ui, meta_r, m, font(t.type_.small), t.text3);
+        }
+        None => {
+            paint_text_right(ui, text_r, row.name, font(t.type_.body), t.text1);
+        }
+    }
+    resp
 }

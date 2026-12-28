@@ -445,3 +445,57 @@ pub fn expected() -> ExpectedCounts {
         investigate: 2,
     }
 }
+
+/// متن CSV گردش حساب از تراکنش‌ها (برای نمونهٔ «فایل اسکن‌شده» و آزمون‌ها) — ارقام فارسی
+pub fn bank_csv(txns: &[crate::models::BankTxn]) -> String {
+    use crate::persian::{format_number, to_persian_digits};
+    let mut s = String::from("تاریخ,شرح,واریز,برداشت,مانده,شماره مرجع\n");
+    for t in txns {
+        let d = |v: i64| {
+            if v == 0 {
+                String::new()
+            } else {
+                format_number(v, true)
+            }
+        };
+        let date = to_persian_digits(&format!("{:04}/{:02}/{:02}", t.date.y, t.date.m, t.date.d));
+        s.push_str(&format!(
+            "{},{},{},{},{},{}\n",
+            date,
+            t.desc,
+            d(t.deposit),
+            d(t.withdrawal),
+            t.balance
+                .map(|b| format_number(b, true))
+                .unwrap_or_default(),
+            t.reference.clone().unwrap_or_default()
+        ));
+    }
+    s
+}
+
+/// متن CSV دفتر روزنامه از ثبت‌ها
+pub fn ledger_csv(entries: &[crate::models::LedgerEntry]) -> String {
+    use crate::persian::{format_number, to_persian_digits};
+    let mut s = String::from("تاریخ,شماره سند,شرح,بدهکار,بستانکار,کد حساب\n");
+    for e in entries {
+        let d = |v: i64| {
+            if v == 0 {
+                String::new()
+            } else {
+                format_number(v, true)
+            }
+        };
+        let date = to_persian_digits(&format!("{:04}/{:02}/{:02}", e.date.y, e.date.m, e.date.d));
+        s.push_str(&format!(
+            "{},{},{},{},{},{}\n",
+            date,
+            e.doc_no.clone().unwrap_or_default(),
+            e.desc,
+            d(e.debit),
+            d(e.credit),
+            e.account.clone().unwrap_or_default()
+        ));
+    }
+    s
+}

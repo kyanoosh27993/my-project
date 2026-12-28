@@ -95,7 +95,7 @@ impl eframe::App for Gallery {
                     chrome.painter().rect_filled(r, t.r_button(), fill);
                     Icon::paint(
                         *icon,
-                        &chrome.painter(),
+                        chrome.painter(),
                         egui::Rect::from_center_size(
                             egui::pos2(r.right() - 18.0, r.center().y),
                             egui::vec2(18.0, 18.0),
@@ -114,7 +114,7 @@ impl eframe::App for Gallery {
                         if sel { t.text1 } else { t.text2 },
                     );
                     mghb_gui::rtl::paint_line_at(
-                        &chrome.painter(),
+                        chrome.painter(),
                         egui::pos2(
                             r.right() - 36.0 - line.size.x,
                             r.center().y - line.size.y / 2.0,
@@ -276,9 +276,9 @@ impl Gallery {
             w::select(
                 ui,
                 &[
-                    format!("گزینهٔ یک ۱۴۰۳"),
-                    format!("گزینهٔ دو"),
-                    format!("گزینهٔ سه"),
+                    "گزینهٔ یک ۱۴۰۳".to_string(),
+                    "گزینهٔ دو".to_string(),
+                    "گزینهٔ سه".to_string(),
                 ],
                 &mut sel,
                 "sel1",
@@ -401,7 +401,7 @@ impl Gallery {
                             );
                             Icon::paint(
                                 icon,
-                                &ui.painter(),
+                                ui.painter(),
                                 egui::Rect::from_center_size(
                                     egui::pos2(r.center().x, cy),
                                     egui::vec2(size, size),

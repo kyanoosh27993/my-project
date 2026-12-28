@@ -24,6 +24,13 @@ static LOG_PATHS: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
 static EVENTS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 static HOOK_INSTALLED: AtomicBool = AtomicBool::new(false);
 static IN_PANIC: AtomicBool = AtomicBool::new(false);
+/// سکوت: پانیک‌های «تلاش رندرکنندهٔ اول» (fallback) گزارش فایل/پنجره نمی‌گیرند
+static SILENT: AtomicBool = AtomicBool::new(false);
+
+/// تنظیم حالت سکوت گزارش کرش (برای تلاش‌های fallback رندرکننده)
+pub fn set_silent(v: bool) {
+    SILENT.store(v, Ordering::SeqCst);
+}
 
 fn log_paths() -> &'static Mutex<Vec<PathBuf>> {
     LOG_PATHS.get_or_init(|| Mutex::new(Vec::new()))
@@ -130,6 +137,10 @@ pub fn install_hook() {
 
         // stderr (روی اندروید به logcat می‌رود)
         eprintln!("{report}");
+        if SILENT.load(Ordering::SeqCst) {
+            IN_PANIC.store(false, Ordering::SeqCst);
+            return;
+        }
         // فایل گزارش — بدون قفل‌گرفتن mutex های برنامه تا deadlock نشود
         append_to_files(&report);
         // حافظه (تا جایی که ممکن)
@@ -255,29 +266,13 @@ pub fn load_previous() -> Option<String> {
         if content.trim().is_empty() {
             continue;
         }
-        // آخرین کرش (panic) اگر وجود دارد — کامل
+        // فقط گزارش پانیک واقعی (پیام‌های اطلاعاتی مثل «پرُب رندرکننده» بنر نمی‌شوند)
         let crash_parts: Vec<&str> = content.split("=== کرش برنامه").skip(1).collect();
         if let Some(last) = crash_parts.last() {
             let report = format!("=== کرش برنامه{last}").trim_end().to_string();
             if !report.is_empty() {
                 return Some(report);
             }
-        }
-        // وگرنه آخرین بخش لاگ خطاهای عادی (حداکثر ۴KB آخر)
-        let tail = if content.len() > 4096 {
-            let cut = content.len() - 4096;
-            // برش از ابتدای خط
-            let cut = content[cut..]
-                .find('\n')
-                .map(|p| cut + p + 1)
-                .unwrap_or(cut);
-            &content[cut..]
-        } else {
-            &content[..]
-        };
-        let tail = tail.trim_end();
-        if !tail.is_empty() {
-            return Some(format!("— گزارش خطاهای ثبت‌شده —\n{tail}"));
         }
     }
     None

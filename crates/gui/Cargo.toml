@@ -28,6 +28,7 @@ eframe = { version = "0.38", default-features = false, features = [
     "x11",
     "wayland",
     "android-native-activity",
+    "persistence",
 ] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 
@@ -35,9 +36,6 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # accesskit فقط روی دسکتاپ (در eframe با android-native-activity پشتیبانی نمی‌شود)
 eframe = { version = "0.38", default-features = false, features = ["accesskit"] }
 rfd = "0.15"
-# پرُب رندرکننده قبل از ساخت event loop (رفع خطای fallback RecreationAttempt)
-wgpu = "30"
-pollster = "0.4"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }

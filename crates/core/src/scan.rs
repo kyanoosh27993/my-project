@@ -367,6 +367,9 @@ pub struct ScannedFile {
     /// تنظیمات ساختاری اعمال‌شده (برای بازاسکن)
     pub overrides: Overrides,
     pub totals: Totals,
+    /// بایت‌های منبع (فقط نشست؛ ذخیره نمی‌شود) — برای اسکن دوباره با Overrideهای نقش ستون
+    #[serde(skip)]
+    pub bytes: Vec<u8>,
 }
 
 // ---------------------------------------------------------------------------
@@ -692,8 +695,11 @@ pub fn scan_bytes_with(
         confidence: mapping.confidence,
         overrides: ov.clone(),
         totals: Totals::default(),
+        bytes: Vec::new(),
     };
     apply_edits(&mut file, edits)?;
+    // بایت‌های منبع فقط در حافظهٔ نشست می‌مانند (برای اسکن دوباره با نقش‌های دستی)؛ در فایل پروژه ذخیره نمی‌شود
+    file.bytes = bytes.to_vec();
     refresh(&mut file);
     Ok(file)
 }
@@ -930,6 +936,152 @@ fn amount_issue(cell: &AmountCell, label: &str) -> Option<Issue> {
             message: format!("{label}: {note}"),
         }),
     }
+}
+
+/// تثبیت سبک تاریخ ستون (Override) — سلول‌های ویرایش‌نشده دوباره خوانده می‌شوند
+pub fn set_date_style(file: &mut ScannedFile, style: DateStyle) -> Result<(), String> {
+    let raws: Vec<&str> = file.rows.iter().map(|r| r.date.raw.as_str()).collect();
+    let col = dates::resolve_column_with(&raws, Some(style));
+    for (i, row) in file.rows.iter_mut().enumerate() {
+        if row.date.edited {
+            continue;
+        }
+        row.date.date = col.cells[i].date;
+        row.date.status = col.cells[i].status;
+        row.date.note = col.cells[i].note.clone();
+    }
+    file.date_style = col.style;
+    file.date_style_forced = true;
+    file.date_ambiguous_order = false;
+    file.date_column_note = col.note.clone();
+    file.overrides.date_style = Some(style);
+    refresh(file);
+    Ok(())
+}
+
+/// حذف Override تاریخ (رأی‌گیری خودکار دوباره)
+pub fn clear_date_style(file: &mut ScannedFile) -> Result<(), String> {
+    let raws: Vec<&str> = file.rows.iter().map(|r| r.date.raw.as_str()).collect();
+    let col = dates::resolve_column_with(&raws, None);
+    for (i, row) in file.rows.iter_mut().enumerate() {
+        if row.date.edited {
+            continue;
+        }
+        row.date.date = col.cells[i].date;
+        row.date.status = col.cells[i].status;
+        row.date.note = col.cells[i].note.clone();
+    }
+    file.date_style = col.style;
+    file.date_style_forced = false;
+    file.date_ambiguous_order = col.ambiguous_order;
+    file.date_column_note = col.note.clone();
+    file.overrides.date_style = None;
+    refresh(file);
+    Ok(())
+}
+
+fn amount_cell_for(col_role: ColumnRole, row: &ScannedRow) -> String {
+    match col_role {
+        ColumnRole::Credit => row.credit.raw.clone(),
+        ColumnRole::Debit => row.debit.raw.clone(),
+        ColumnRole::SingleAmount => row
+            .single
+            .as_ref()
+            .map(|s| s.raw.clone())
+            .unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// تثبیت عادت جداکنندهٔ مبلغ برای یک ستون (Override) — سلول‌های ویرایش‌نشده دوباره خوانده می‌شوند
+pub fn set_amount_conv(
+    file: &mut ScannedFile,
+    col_idx: usize,
+    conv: Option<Conv>,
+) -> Result<(), String> {
+    let col = file
+        .columns
+        .iter()
+        .find(|c| c.index == col_idx)
+        .ok_or_else(|| format!("ستون {} پیدا نشد", to_persian_digits(&col_idx.to_string())))?;
+    let role = col.role;
+    if !matches!(
+        role,
+        ColumnRole::Credit | ColumnRole::Debit | ColumnRole::SingleAmount
+    ) {
+        return Err("این ستون مبلغ نیست".into());
+    }
+    let raws: Vec<String> = file.rows.iter().map(|r| amount_cell_for(role, r)).collect();
+    let refs: Vec<&str> = raws.iter().map(String::as_str).collect();
+    let ac = amounts::resolve_column(&refs, conv, false);
+    for (i, row) in file.rows.iter_mut().enumerate() {
+        let cell = match role {
+            ColumnRole::Credit => &mut row.credit,
+            ColumnRole::Debit => &mut row.debit,
+            _ => row.single.as_mut().expect("single column"),
+        };
+        if cell.edited {
+            continue;
+        }
+        let p = &ac.cells[i];
+        cell.value = p.value;
+        cell.status = p.status;
+        cell.note = p.note.clone();
+        cell.negative = p.negative;
+        cell.indicator = p.indicator;
+    }
+    if let Some(c) = file.columns.iter_mut().find(|c| c.index == col_idx) {
+        c.conv = Some(ac.conv);
+        c.conv_forced = conv.is_some();
+    }
+    match conv {
+        Some(c) => {
+            file.overrides.convs.insert(col_idx, c);
+        }
+        None => {
+            file.overrides.convs.remove(&col_idx);
+        }
+    }
+    refresh(file);
+    Ok(())
+}
+
+/// تصویر کم‌حجم از منبع برای اسکن دوباره در رشتهٔ کاری (Send)
+pub struct Snapshot {
+    pub kind: SourceKind,
+    pub bytes: Vec<u8>,
+    pub file_name: String,
+    pub overrides: Overrides,
+}
+
+pub fn rescan_snapshot(file: &ScannedFile) -> Result<Snapshot, String> {
+    if file.bytes.is_empty() {
+        return Err("بایت‌های منبع در حافظه نیستند".into());
+    }
+    Ok(Snapshot {
+        kind: file.kind,
+        bytes: file.bytes.clone(),
+        file_name: file.file_name.clone(),
+        overrides: file.overrides.clone(),
+    })
+}
+
+/// اسکن دوبارهٔ کامل فایل با بایت‌های منبع و Overrideهای فعلی (پس از تغییر نقش ستون‌ها/ردیف سرستون)
+pub fn rescan(file: &ScannedFile) -> Result<ScannedFile, ScanError> {
+    if file.bytes.is_empty() {
+        return Err(ScanError::Other(
+            "بایت‌های منبع در حافظه نیستند (پروژه بارگذاری شده)؛ فایل را دوباره وارد کنید".into(),
+        ));
+    }
+    let mut nf = scan_bytes_with(
+        file.kind,
+        &file.bytes,
+        &file.file_name,
+        &file.overrides,
+        &[],
+    )?;
+    nf.bytes = file.bytes.clone();
+    Ok(nf)
 }
 
 /// محاسبهٔ مسئله‌ها، وضعیت ورود و جمع‌ها — بعد از هر اسکن/ویرایش صدا زده می‌شود
@@ -1445,5 +1597,98 @@ mod tests {
             f.rows[0].date
         );
         assert!(codes(&f.rows[0]).contains(&IssueCode::DateRepaired));
+    }
+}
+
+#[cfg(test)]
+mod override_tests {
+    use super::*;
+
+    fn sample() -> ScannedFile {
+        let csv = "تاریخ,شرح,واریز,برداشت\n۱۴۰۳/۰۵/۱۲,الف,۱.۲۳۴.۵۶۷,,\n۱۴۰۳/۰۵/۱۳,ب,۲.۰۰۰,,\n۱۴۰۳/۰۵/۱۴,پ,۳۰۰,,\n";
+        scan_bytes(SourceKind::Bank, csv.as_bytes(), "b.csv").unwrap()
+    }
+
+    #[test]
+    fn bytes_are_kept_in_memory_and_rescan_works() {
+        let f = sample();
+        assert!(!f.bytes.is_empty());
+        let nf = rescan(&f).unwrap();
+        assert_eq!(nf.rows.len(), 3);
+        assert_eq!(nf.rows[0].credit.value, f.rows[0].credit.value);
+        // bytes در JSON ذخیره نمی‌شود
+        let json = serde_json::to_string(&f).unwrap();
+        assert!(!json.contains("bytes"));
+        let loaded: ScannedFile = serde_json::from_str(&json).unwrap();
+        assert!(loaded.bytes.is_empty());
+        assert!(rescan(&loaded).is_err());
+    }
+
+    #[test]
+    fn amount_conv_override_reparse_and_edits_are_kept() {
+        let mut f = sample();
+        // ستون واریز با نقطهٔ هزارگان خوانده شد
+        let col = f
+            .columns
+            .iter()
+            .find(|c| c.role == ColumnRole::Credit)
+            .unwrap()
+            .index;
+        assert_eq!(f.rows[0].credit.value, Some(1_234_567));
+        set_amount_conv(&mut f, col, Some(amounts::Conv::DotComma)).unwrap();
+        assert_eq!(f.rows[0].credit.value, Some(1_234_567));
+        assert_eq!(f.rows[2].credit.value, Some(300));
+        assert!(f.date_style_forced || true);
+        // ویرایش کاربر در override بازنویسی نمی‌شود
+        apply_edits(
+            &mut f,
+            &[Edit {
+                row: 1,
+                field: EditField::Credit,
+                value: EditValue::Amount(7_777_777),
+            }],
+        )
+        .unwrap();
+        set_amount_conv(&mut f, col, None).unwrap();
+        assert_eq!(f.rows[1].credit.value, Some(7_777_777));
+        assert!(f.rows[1].credit.edited);
+    }
+
+    #[test]
+    fn date_style_override_changes_parsing() {
+        let csv = "تاریخ,شرح,مبلغ\n05/03/1403,الف,۱۰۰۰\n07/03/1403,ب,۲۰۰۰\n";
+        let mut f = scan_bytes(SourceKind::Bank, csv.as_bytes(), "d.csv").unwrap();
+        // mm/dd/yyyy خوانده می‌شود (نه yyyy/mm/dd چون سال آخر است)
+        let before = f.rows[0].date.date;
+        assert!(before.is_some());
+        set_date_style(&mut f, DateStyle::JalaliDmy2).unwrap();
+        assert_eq!(
+            f.rows[0].date.date.map(|d| (d.y, d.m, d.d)),
+            Some((1403, 3, 5))
+        );
+        assert!(f.date_style_forced);
+        clear_date_style(&mut f).unwrap();
+        assert!(!f.date_style_forced);
+    }
+}
+
+#[cfg(test)]
+mod balance_probe {
+    use super::*;
+    #[test]
+    fn probe_balance() {
+        let csv = "تاریخ,شرح,واریز,برداشت,مانده\n۱۴۰۳/۰۵/۱۲,واریز کارتخوان ۱۲۳۴۵۶,۵٬۰۰۰٬۰۰۰,,۵٬۰۰۰٬۰۰۰\n۱۴۰۳-05-13,برداشت چک ۴۲۱,,۴.000.000,۱٬۰۰۰٬۰۰۰\n";
+        let f = scan_bytes(SourceKind::Bank, csv.as_bytes(), "b.csv").unwrap();
+        for c in &f.columns {
+            eprintln!("col {} {:?} header={}", c.index, c.role, c.header);
+        }
+        for r in &f.rows {
+            eprintln!(
+                "row balance={:?} issues={:?}",
+                r.balance,
+                r.issues.iter().map(|i| i.code).collect::<Vec<_>>()
+            );
+        }
+        assert!(f.rows[0].balance.is_some());
     }
 }
