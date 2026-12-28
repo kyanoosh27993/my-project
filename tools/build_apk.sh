@@ -96,7 +96,10 @@ for A in $MGHB_ARCHS; do
   log "پایه: $SRC"
   APK="$OUT/mghb-$VERSION-android-$A.apk"
   cp "$SRC" "$WORK/base.apk"
-  zip -q -d "$WORK/base.apk" "classes.dex" 2>/dev/null || true
+  # اگر build قبلی dex تزریق کرده بود (APK پایه همان فایل است) آن را برمی‌داریم
+  if unzip -l "$WORK/base.apk" 2>/dev/null | grep -q "classes.dex"; then
+    zip -q -d "$WORK/base.apk" "classes.dex" || true
+  fi
   # ۴) تزریق dex
   (cd "$DEX" && zip -q -j "$WORK/base.apk" classes.dex) || die "تزریق dex ناموفق"
   # ۵) zipalign
