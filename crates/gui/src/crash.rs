@@ -344,8 +344,8 @@ mod tests {
         );
         let prev = load_previous().expect("previous crash must load");
         assert!(prev.contains("پیام: آزمون"));
-        clear_files();
+        // تست‌ها موازی‌اند و log_paths سراسری است → فقط فایل همین تست را پاک می‌کنیم
+        let _ = std::fs::remove_file(&path);
         assert!(!path.exists());
-        set_log_paths(Vec::new());
     }
 }

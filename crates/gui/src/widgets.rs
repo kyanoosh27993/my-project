@@ -465,10 +465,15 @@ pub fn tip(resp: &Response, text: &str) {
     if text.is_empty() || std::env::var_os("MGHB_NO_TOOLTIPS").is_some() {
         return;
     }
+    let ctx = resp.ctx.clone();
+    let t = tokens(&ctx);
+    // عرض ثابت = عرض متن + حاشیه (وگرنه Tooltip متن را در ستون باریک می‌شکند)
+    let w = text_w(&ctx, text, t.type_.small, false) + 24.0;
     egui::Tooltip::for_widget(resp)
+        .width(w)
         .layout(egui::Layout::right_to_left(egui::Align::Center))
         .show(|ui| {
-            label(ui, text);
+            label_s(ui, text, t.type_.small, t.text1);
         });
 }
 
