@@ -304,6 +304,9 @@ pub fn num_font_id(font_id: &FontId) -> Option<FontId> {
         Name(n) => match n.as_ref() {
             crate::app::FAMILY_BOLD => crate::app::FAMILY_NUM_BOLD,
             crate::app::FAMILY_REGULAR => crate::app::FAMILY_NUM_REGULAR,
+            // فونت Num خودش هم باید به تبدیل ASCII برسد (وگرنه harfrust رشتهٔ فقط-رقمی را معکوس می‌کند)
+            crate::app::FAMILY_NUM_BOLD => crate::app::FAMILY_NUM_BOLD,
+            crate::app::FAMILY_NUM_REGULAR => crate::app::FAMILY_NUM_REGULAR,
             _ => return None,
         },
         egui::FontFamily::Proportional => crate::app::FAMILY_NUM_REGULAR,
