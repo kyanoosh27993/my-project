@@ -24,7 +24,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// تولید فایل‌های نمونه واقع‌نما (بانک + دفتر) برای آزمایش
+    /// تولید فایل‌های نمونه واقع‌نما (بانک + دفتر، شامل PDF فارسی) برای آزمایش
     MakeSamples {
         #[arg(long, default_value = "samples")]
         out: String,
@@ -122,8 +122,16 @@ fn make_samples(out: &str) -> Result<(), String> {
     let cp1256 = dir.join("bank_statement_windows1256.csv");
     std::fs::write(&cp1256, bytes).map_err(|e| e.to_string())?;
 
+    // PDF فارسی (بانک + دفتر) — همان داده با چیدمان گردش حساب واقعی (موج ۶)
+    let bank_pdf = dir.join("bank_statement.pdf");
+    let pdf_bytes = mghb_core::pdf::sample_pdf::bank_statement_pdf(&ds)?;
+    std::fs::write(&bank_pdf, pdf_bytes).map_err(|e| e.to_string())?;
+    let ledger_pdf = dir.join("ledger.pdf");
+    let pdf_bytes = mghb_core::pdf::sample_pdf::ledger_pdf(&ds)?;
+    std::fs::write(&ledger_pdf, pdf_bytes).map_err(|e| e.to_string())?;
+
     println!("فایل‌های نمونه ساخته شد:");
-    for p in [bank_xlsx, ledger_xlsx, bank_csv, cp1256] {
+    for p in [bank_xlsx, ledger_xlsx, bank_csv, cp1256, bank_pdf, ledger_pdf] {
         println!("  {}", p.display());
     }
     Ok(())
@@ -157,6 +165,8 @@ fn print_report(
     println!("── تحلیل فایل: {source} ──");
     if let Some(e) = encoding {
         println!("کدگذاری: {}", e.label_fa());
+    } else if source.to_lowercase().ends_with(".pdf") {
+        println!("منبع: PDF (استخراج جدول با موتور داخلی)");
     }
     if let Some(d) = delimiter {
         println!("جداکننده: {d:?}");
@@ -199,25 +209,41 @@ fn run(
 ) -> Result<(), String> {
     println!("ورود گردش حساب بانکی: {bank}");
     let b = import_bank(Path::new(bank)).map_err(|e| format!("بانک: {e}"))?;
+    let bank_kind = if bank.to_lowercase().ends_with(".pdf") {
+        "PDF"
+    } else {
+        b.encoding.map(|e| e.label_fa()).unwrap_or("Excel")
+    };
     println!(
-        "  → {} تراکنش | کدگذاری: {} | اطمینان استنتاج: {:.0}٪",
+        "  → {} تراکنش | منبع: {} | اطمینان استنتاج: {:.0}٪",
         to_persian_digits(&b.txns.len().to_string()),
-        b.encoding.map(|e| e.label_fa()).unwrap_or("Excel"),
+        bank_kind,
         b.mapping.confidence * 100.0
     );
     for w in &b.mapping.rationale {
         println!("  • {w}");
     }
+    for w in &b.warnings {
+        println!("  ◦ {w}");
+    }
     println!("ورود گردش حساب دفتری: {ledger}");
     let l = import_ledger(Path::new(ledger)).map_err(|e| format!("دفتر: {e}"))?;
+    let ledger_kind = if ledger.to_lowercase().ends_with(".pdf") {
+        "PDF"
+    } else {
+        l.encoding.map(|e| e.label_fa()).unwrap_or("Excel")
+    };
     println!(
-        "  → {} ثبت | کدگذاری: {} | اطمینان استنتاج: {:.0}٪",
+        "  → {} ثبت | منبع: {} | اطمینان استنتاج: {:.0}٪",
         to_persian_digits(&l.entries.len().to_string()),
-        l.encoding.map(|e| e.label_fa()).unwrap_or("Excel"),
+        ledger_kind,
         l.mapping.confidence * 100.0
     );
     for w in &l.mapping.rationale {
         println!("  • {w}");
+    }
+    for w in &l.warnings {
+        println!("  ◦ {w}");
     }
 
     let mut cfg = MatchConfig::default();

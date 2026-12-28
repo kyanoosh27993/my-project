@@ -103,35 +103,68 @@ pub struct ImportSummary {
     pub confidence: f32,
     pub rationale: Vec<String>,
     pub warnings: Vec<String>,
+    /// شواهد استخراج PDF (D19) — جدا از هشدارها نمایش داده می‌شود
+    pub pdf_evidence: Vec<String>,
     pub skipped_rows: usize,
 }
 
 impl ImportSummary {
     pub fn from_bank(pb: &mghb_core::import::ParsedBank) -> Self {
+        let is_pdf = pb.source_file.to_lowercase().ends_with(".pdf");
+        let (warnings, pdf_evidence) = split_pdf_evidence(&pb.warnings, is_pdf);
         Self {
             file_name: pb.source_file.clone(),
             rows: pb.txns.len(),
-            encoding: pb.encoding.map(|e| e.label_fa().to_string()),
+            encoding: if is_pdf {
+                Some("PDF (استخراج جدول)".to_string())
+            } else {
+                pb.encoding.map(|e| e.label_fa().to_string())
+            },
             delimiter: pb.delimiter,
             confidence: pb.mapping.confidence,
             rationale: pb.mapping.rationale.clone(),
-            warnings: pb.warnings.clone(),
+            warnings,
+            pdf_evidence,
             skipped_rows: pb.skipped_rows,
         }
     }
 
     pub fn from_ledger(pl: &mghb_core::import::ParsedLedger) -> Self {
+        let is_pdf = pl.source_file.to_lowercase().ends_with(".pdf");
+        let (warnings, pdf_evidence) = split_pdf_evidence(&pl.warnings, is_pdf);
         Self {
             file_name: pl.source_file.clone(),
             rows: pl.entries.len(),
-            encoding: pl.encoding.map(|e| e.label_fa().to_string()),
+            encoding: if is_pdf {
+                Some("PDF (استخراج جدول)".to_string())
+            } else {
+                pl.encoding.map(|e| e.label_fa().to_string())
+            },
             delimiter: pl.delimiter,
             confidence: pl.mapping.confidence,
             rationale: pl.mapping.rationale.clone(),
-            warnings: pl.warnings.clone(),
+            warnings,
+            pdf_evidence,
             skipped_rows: pl.skipped_rows,
         }
     }
+}
+
+/// جداکردن شواهد استخراج PDF از هشدارهای واقعی (هشدار مانده و ردیف‌های نادیده همیشه هشدارند)
+fn split_pdf_evidence(all: &[String], is_pdf: bool) -> (Vec<String>, Vec<String>) {
+    if !is_pdf {
+        return (all.to_vec(), Vec::new());
+    }
+    let mut warnings = Vec::new();
+    let mut evidence = Vec::new();
+    for w in all {
+        if w.starts_with("کنترل مانده") || w.contains("نادیده گرفته شد") {
+            warnings.push(w.clone());
+        } else {
+            evidence.push(w.clone());
+        }
+    }
+    (warnings, evidence)
 }
 
 // ---------------------------------------------------------------------------
@@ -173,6 +206,7 @@ impl App {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
         demo: bool,
+        demo_pdf: bool,
         screenshot: Option<std::path::PathBuf>,
     ) -> Self {
         install_fonts(&cc.egui_ctx);
@@ -202,6 +236,11 @@ impl App {
         if demo {
             app.load_sample();
         }
+        if demo_pdf {
+            app.load_pdf_sample();
+            app.run_reconciliation();
+            app.screen = Screen::Results;
+        }
         app
     }
 
@@ -216,7 +255,37 @@ impl App {
         self.push_toast("داده نمونه بارگذاری و مغایرت‌گیری اجرا شد.", ToastKind::Success);
     }
 
-    /// بارگذاری فایل گردش حساب بانکی (CSV/Excel) با استنتاج ستون‌ها.
+    /// بارگذاری نمونه PDF فارسی (بانک + دفتر) — تولید با krilla و واردات با موتور موج ۶.
+    pub fn load_pdf_sample(&mut self) {
+        let ds = mghb_core::sample::dataset();
+        let dir = std::env::temp_dir().join("mghb-pdf-sample");
+        if std::fs::create_dir_all(&dir).is_err() {
+            self.push_toast("ساخت پوشه موقت ممکن نشد.".to_string(), ToastKind::Error);
+            return;
+        }
+        let bank_path = dir.join("bank_statement.pdf");
+        let ledger_path = dir.join("ledger.pdf");
+        match (
+            mghb_core::pdf::sample_pdf::bank_statement_pdf(&ds),
+            mghb_core::pdf::sample_pdf::ledger_pdf(&ds),
+        ) {
+            (Ok(b), Ok(l)) => {
+                if std::fs::write(&bank_path, b).is_err() || std::fs::write(&ledger_path, l).is_err() {
+                    self.push_toast("نوشتن فایل نمونه PDF ممکن نشد.".to_string(), ToastKind::Error);
+                    return;
+                }
+                self.import_bank_from(&bank_path);
+                self.import_ledger_from(&ledger_path);
+                self.push_toast(
+                    "نمونه PDF فارسی (بانک + دفتر) تولید و بارگذاری شد.".to_string(),
+                    ToastKind::Success,
+                );
+            }
+            _ => self.push_toast("تولید نمونه PDF شکست خورد.".to_string(), ToastKind::Error),
+        }
+    }
+
+    /// بارگذاری فایل گردش حساب بانکی (CSV/Excel/PDF) با استنتاج ستون‌ها.
     pub fn import_bank_from(&mut self, path: &std::path::Path) {
         match mghb_core::import::import_bank(&path) {
             Ok(pb) => {
@@ -401,6 +470,12 @@ impl App {
     fn central_panel(&mut self, root: &mut egui::Ui) {
         egui::CentralPanel::default().show(root, |ui| {
             ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), |ui| {
+                // چیدمان راست‌چینِ top_down در egui لبه چپِ -inf می‌دهد؛ بدون سقفِ عرض،
+                // مقدار بی‌نهایت به Frame/Grid می‌رسد و در بیلد دیباگ NaN می‌شود.
+                let clip = ui.clip_rect();
+                let w = ui.available_width();
+                let w = if w.is_finite() && w > 0.0 { w } else { clip.width() };
+                ui.set_max_width(w);
                 match self.screen {
                     Screen::Home => screens::home::show(self, ui),
                     Screen::Data => screens::data::show(self, ui),

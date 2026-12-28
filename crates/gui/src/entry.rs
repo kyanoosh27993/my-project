@@ -20,6 +20,7 @@ fn run_app(
     native: eframe::NativeOptions,
     screenshot: Option<std::path::PathBuf>,
     demo: bool,
+    demo_pdf: bool,
 ) -> eframe::Result<()> {
     eframe::run_native(
         APP_NAME_FA,
@@ -28,6 +29,7 @@ fn run_app(
             Ok(Box::new(App::new(
                 cc,
                 demo,
+                demo_pdf,
                 screenshot.clone(),
             )) as Box<dyn eframe::App>)
         }),
@@ -38,6 +40,7 @@ fn run_app(
 pub fn run_desktop() -> eframe::Result<()> {
     let mut screenshot: Option<std::path::PathBuf> = None;
     let mut demo = false;
+    let mut demo_pdf = false;
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1;
     while i < args.len() {
@@ -47,6 +50,7 @@ pub fn run_desktop() -> eframe::Result<()> {
                 i += 1;
             }
             "--demo" => demo = true,
+            "--demo-pdf" => demo_pdf = true,
             other => eprintln!("آرگومان ناشناخته نادیده گرفته شد: {other}"),
         }
         i += 1;
@@ -54,11 +58,11 @@ pub fn run_desktop() -> eframe::Result<()> {
 
     // اول با wgpu تلاش می‌کنیم؛ اگر درایور Vulkan/OpenGL در دسترس نبود
     // (مثلاً داخل Xvfb) به‌طور خودکار با رندرکننده glow ادامه می‌دهیم.
-    match run_app(make_opts(eframe::Renderer::Wgpu), screenshot.clone(), demo) {
+    match run_app(make_opts(eframe::Renderer::Wgpu), screenshot.clone(), demo, demo_pdf) {
         Ok(()) => Ok(()),
         Err(err) => {
             eprintln!("رندر wgpu در دسترس نیست ({err})؛ تلاش با glow …");
-            run_app(make_opts(eframe::Renderer::Glow), screenshot, demo)
+            run_app(make_opts(eframe::Renderer::Glow), screenshot, demo, demo_pdf)
         }
     }
 }

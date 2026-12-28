@@ -27,6 +27,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             app.load_sample();
         }
         if ui
+            .button("بارگذاری نمونه PDF")
+            .on_hover_text("تولید و بارگذاری گردش حساب بانکی و دفتر به‌صورت PDF فارسی (موج ۶)")
+            .clicked()
+        {
+            app.load_pdf_sample();
+        }
+        if ui
             .button("اجرای مغایرت‌گیری")
             .on_hover_text("پس از ورود داده، موتور تطبیق را اجرا کنید")
             .clicked()
@@ -40,15 +47,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 fn bank_card(app: &mut App, ui: &mut egui::Ui) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui.button("انتخاب فایل…").clicked() {
-            if let Some(path) = ui_kit::pick_open_file("گردش حساب بانکی", &["csv", "xlsx", "xls"]) {
+            if let Some(path) = ui_kit::pick_open_file("گردش حساب بانکی", &["csv", "xlsx", "xls", "pdf"]) {
                 app.bank_path = path.display().to_string();
                 app.import_bank_from(&path);
             }
         }
         let resp = ui.add_sized(
-            [ (ui.available_width() - 140.0).max(0.0), 24.0],
+            {
+                let w = ui.available_width() - 140.0;
+                [if w.is_finite() { w.max(0.0) } else { 360.0 }, 24.0]
+            },
             egui::TextEdit::singleline(&mut app.bank_path)
-                .hint_text("مسیر فایل CSV/Excel را وارد کنید…"),
+                .hint_text("مسیر فایل CSV/Excel/PDF را وارد کنید…"),
         );
         if resp.lost_focus()
             && ui.input(|i| i.key_pressed(egui::Key::Enter))
@@ -72,16 +82,19 @@ fn ledger_card(app: &mut App, ui: &mut egui::Ui) {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui.button("انتخاب فایل…").clicked() {
             if let Some(path) =
-                ui_kit::pick_open_file("گردش دفتر حسابداری", &["csv", "xlsx", "xls"])
+                ui_kit::pick_open_file("گردش دفتر حسابداری", &["csv", "xlsx", "xls", "pdf"])
             {
                 app.ledger_path = path.display().to_string();
                 app.import_ledger_from(&path);
             }
         }
         let resp = ui.add_sized(
-            [ (ui.available_width() - 140.0).max(0.0), 24.0],
+            {
+                let w = ui.available_width() - 140.0;
+                [if w.is_finite() { w.max(0.0) } else { 360.0 }, 24.0]
+            },
             egui::TextEdit::singleline(&mut app.ledger_path)
-                .hint_text("مسیر فایل CSV/Excel را وارد کنید…"),
+                .hint_text("مسیر فایل CSV/Excel/PDF را وارد کنید…"),
         );
         if resp.lost_focus()
             && ui.input(|i| i.key_pressed(egui::Key::Enter))
@@ -141,16 +154,20 @@ fn render_summary(ui: &mut egui::Ui, summary: Option<&ImportSummary>, rows: usiz
         }
     });
 
+    if !s.pdf_evidence.is_empty() {
+        ui.add_space(4.0);
+        ui.strong("شواهد استخراج PDF");
+        for line in &s.pdf_evidence {
+            ui.label(egui::RichText::new(format!("• {line}")).small());
+        }
+    }
+
     if !s.rationale.is_empty() {
         ui.add_space(4.0);
         ui.strong("دلایل استنتاج ستون‌ها");
-        egui::ScrollArea::vertical()
-            .max_height(110.0)
-            .show(ui, |ui| {
-                for line in &s.rationale {
-                    ui.label(egui::RichText::new(format!("• {line}")).small());
-                }
-            });
+        for line in &s.rationale {
+            ui.label(egui::RichText::new(format!("• {line}")).small());
+        }
     }
 
     if !s.warnings.is_empty() {
@@ -158,13 +175,9 @@ fn render_summary(ui: &mut egui::Ui, summary: Option<&ImportSummary>, rows: usiz
         ui.strong(
             egui::RichText::new("هشدارها").color(egui::Color32::from_rgb(196, 124, 0)),
         );
-        egui::ScrollArea::vertical()
-            .max_height(90.0)
-            .show(ui, |ui| {
-                for w in &s.warnings {
-                    ui.label(egui::RichText::new(format!("⚠ {w}")).small());
-                }
-            });
+        for w in &s.warnings {
+            ui.label(egui::RichText::new(format!("⚠ {w}")).small());
+        }
     }
 }
 

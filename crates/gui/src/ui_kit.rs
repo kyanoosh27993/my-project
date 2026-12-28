@@ -95,8 +95,15 @@ pub fn section<R>(
     body: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
     let mut ret = None;
+    // در چیدمان راست‌چینِ top_down عرضِ قابل‌استفاده ممکن است بی‌نهایت شود → سقف متناهی
+    let avail_w = ui.available_width();
+    let width = if avail_w.is_finite() {
+        (avail_w - 16.0).max(0.0)
+    } else {
+        (ui.clip_rect().width() - 16.0).max(0.0).min(2000.0)
+    };
     egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.set_min_width((ui.available_width() - 16.0).max(0.0));
+        ui.set_min_width(width);
         ui.strong(egui::RichText::new(title).size(16.0));
         ui.separator();
         ret = Some(body(ui));
