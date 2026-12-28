@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: نصب وابستگی سیستمی (fontconfig برای parley/fontique)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: تست هسته و CLI
@@ -61,6 +63,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: نصب وابستگی سیستمی
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev zip
       - name: نصب SDK و NDK اندروید
         run: |
           curl -sSfL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdtools.zip
