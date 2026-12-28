@@ -1,0 +1,16 @@
+# پیکربندی بیلد اندروید برای xbuild — https://github.com/rust-mobile/xbuild
+#
+# نکته: xbuild نسخهٔ فعلی پیکربندی را از این فایل (manifest.yaml) کنار Cargo.toml
+# crate می‌خواند؛ فایل قدیمی x.toml پشتیبانی نمی‌شود و خوانده نمی‌شد
+# (به همین دلیل APK قبلی آیکن و label نداشت).
+icon: icon.png
+
+android:
+  manifest:
+    package: ir.kyanoosh.mghb
+    sdk:
+      min_sdk_version: 24
+      target_sdk_version: 33
+    application:
+      label: "مغایرت‌گیری هوشمند بانکی"
+      debuggable: false

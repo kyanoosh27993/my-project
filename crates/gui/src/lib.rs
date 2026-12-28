@@ -4,11 +4,12 @@
 //! `android_main` (مصوبه D1 — مسیر توصیه‌شده eframe/winit) فراخوانی می‌شود.
 
 pub mod app;
+pub mod crash;
 pub mod entry;
 pub mod screens;
 pub mod ui_kit;
 
-/// نقطه ورود اندروید — GameActivity از طریق android-activity
+/// نقطه ورود اندروید — NativeActivity از طریق android-activity
 #[cfg(target_os = "android")]
 #[no_mangle]
 fn android_main(app: android_activity::AndroidApp) {

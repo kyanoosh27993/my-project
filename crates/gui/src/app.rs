@@ -6,6 +6,7 @@ use mghb_core::APP_NAME_FA;
 #[cfg(test)]
 use mghb_core::APP_NAME_EN;
 
+use crate::crash;
 use crate::screens;
 
 pub const VAZIR_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Vazirmatn-Regular.ttf");
@@ -200,6 +201,11 @@ pub struct App {
     pub pdf_path: String,
 
     pub shot: Option<ShotState>,
+
+    /// گزارش کرش اجرای قبلی (از فایل لاگ) — در بالای صفحه نمایش داده می‌شود
+    pub prev_crash: Option<String>,
+    /// کاربر بنر گزارش را برای این نشست بست
+    pub crash_banner_hidden: bool,
 }
 
 impl App {
@@ -232,6 +238,8 @@ impl App {
                 requested: false,
                 path,
             }),
+            prev_crash: crash::load_previous(),
+            crash_banner_hidden: false,
         };
         if demo {
             app.load_sample();
@@ -343,8 +351,13 @@ impl App {
     }
 
     pub fn push_toast(&mut self, text: impl Into<String>, kind: ToastKind) {
+        let text = text.into();
+        // خطاها در گزارش عیب‌یابی هم ثبت می‌شوند تا در صورت نیاز کاربر بتواند بفرستد
+        if kind == ToastKind::Error {
+            crash::push(&text);
+        }
         self.toasts.push(Toast {
-            text: text.into(),
+            text,
             kind,
             age: 0.0,
         });
@@ -405,6 +418,79 @@ impl App {
     // -----------------------------------------------------------------------
     // پنل‌ها (در egui 0.38 پنل‌ها داخل Ui ریشه ساخته می‌شوند)
     // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // بنر گزارش خطای اجرای قبلی (عیب‌یابی)
+    // -----------------------------------------------------------------------
+
+    fn crash_banner(&mut self, root: &mut egui::Ui) {
+        if self.crash_banner_hidden {
+            return;
+        }
+        let Some(report) = self.prev_crash.clone() else { return };
+        egui::Panel::top("crash_report_banner").show(root, |ui| {
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgb(88, 18, 18))
+                .inner_margin(8.0)
+                .show(ui, |ui| {
+                    ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new("⚠ گزارش خطای اجرای قبلی برنامه")
+                                    .size(16.0)
+                                    .strong()
+                                    .color(egui::Color32::from_rgb(255, 205, 205)),
+                            );
+                            if ui
+                                .button(
+                                    egui::RichText::new("کپی گزارش")
+                                        .color(egui::Color32::from_rgb(255, 255, 255)),
+                                )
+                                .clicked()
+                            {
+                                ui.ctx().copy_text(report.clone());
+                                self.push_toast(
+                                    "گزارش خطا کپی شد — آن را برای پشتیبانی بفرستید.",
+                                    ToastKind::Success,
+                                );
+                            }
+                            if ui.button("پاک‌کردن گزارش").clicked() {
+                                crash::clear_files();
+                                self.prev_crash = None;
+                                self.push_toast("گزارش خطا پاک شد.", ToastKind::Info);
+                            }
+                            if ui.button("بستن").clicked() {
+                                self.crash_banner_hidden = true;
+                            }
+                        });
+                        ui.add_space(4.0);
+                        if let Some(path) = crash::primary_path() {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "فایل گزارش: {} (این فایل را می‌توانید ضمیمهٔ پیام کنید)",
+                                    path.display()
+                                ))
+                                .small()
+                                .color(egui::Color32::from_rgb(255, 230, 230)),
+                            );
+                        }
+                        let mut shown = report.clone();
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::TOP), |ui| {
+                            egui::ScrollArea::vertical().max_height(140.0).show(ui, |ui| {
+                                ui.add(
+                                    egui::TextEdit::multiline(&mut shown)
+                                        .desired_rows(4)
+                                        .desired_width(ui.available_width())
+                                        // فونت پیش‌فرض (وزیرمتن) — Monospace گلیف فارسی ندارد
+                                        .font(egui::FontSelection::Default)
+                                        .interactive(false),
+                                );
+                            });
+                        });
+                    });
+                });
+        });
+    }
 
     fn top_panel(&mut self, root: &mut egui::Ui) {
         egui::Panel::top("top_bar").show(root, |ui| {
@@ -499,6 +585,7 @@ impl eframe::App for App {
         self.apply_theme(&ctx);
         self.handle_screenshot(&ctx);
 
+        self.crash_banner(root);
         self.top_panel(root);
         self.side_panel_menu(root);
 
