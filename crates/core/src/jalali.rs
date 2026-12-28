@@ -196,8 +196,11 @@ impl JalaliDate {
         // ۱ فروردین ۱۴۰۵ = شنبه → JDN مدولار
         const NAMES: [&str; 7] = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
         // JDN % 7 == 0 → شنبه (بر اساس لنگر ۱۴۰۵/۰۱/۰۱ شنبه)
+        // لنگرها با تقویم میلادی راستی‌آزمایی شده‌اند: ۱۴۰۳/۰۱/۰۱ = ۲۰۲۴-۰۳-۲۰ (چهارشنبه) و
+        // ۱۴۰۵/۰۱/۰۱ = ۲۰۲۶-۰۳-۲۱ (شنبه). با day_numberِ این لنگرها افست +۲ درست است
+        // (پارسر قبلی +۱ داشت و یک روز عقب می‌افتاد — گزارش پنل داده).
         let jdn = self.day_number();
-        let idx = fmod(jdn + 1, 7) as usize;
+        let idx = fmod(jdn + 2, 7) as usize;
         NAMES[idx.min(6)]
     }
 
@@ -409,6 +412,19 @@ mod tests {
         // گذر از مرز ماه
         let c = JalaliDate::new(1405, 9, 30).add_days(1);
         assert_eq!(c, JalaliDate::new(1405, 10, 1));
+    }
+
+    #[test]
+    fn test_weekday_anchor() {
+        // ۱ فروردین ۱۴۰۵ = ۲۰۲۶-۰۳-۲۱ = شنبه ؛ ۲ فروردین = یکشنبه
+        assert_eq!(JalaliDate::new(1405, 1, 1).weekday_name(), "شنبه");
+        assert_eq!(JalaliDate::new(1405, 1, 2).weekday_name(), "یکشنبه");
+        assert_eq!(JalaliDate::new(1405, 1, 7).weekday_name(), "جمعه");
+        // ۱۴۰۴/۱۰/۱۹ = ۲۰۲۶-۰۱-۰۹ (جمعه) ؛ ۱۴۰۴/۱۰/۲۲ = ۲۰۲۶-۰۱-۱۲ (دوشنبه) ؛ ۱۴۰۳/۰۱/۰۱ = چهارشنبه
+        assert_eq!(JalaliDate::new(1404, 10, 19).weekday_name(), "جمعه");
+        assert_eq!(JalaliDate::new(1404, 10, 22).weekday_name(), "دوشنبه");
+        assert_eq!(JalaliDate::new(1403, 1, 1).weekday_name(), "چهارشنبه");
+        assert_eq!(JalaliDate::new(1403, 1, 2).weekday_name(), "پنجشنبه");
     }
 
     #[test]

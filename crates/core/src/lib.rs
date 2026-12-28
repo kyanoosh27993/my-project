@@ -3,6 +3,8 @@
 //! لایه‌ها: واردات (CSV/Excel + استنتاج ستون‌ها) → نرمال‌سازی (جلالی/ریال) →
 //! موتور تطبیق ۵ گذر (شامل تجمیعی) → سند پیشنهادی → خروجی‌ها.
 
+pub mod amounts;
+pub mod dates;
 pub mod encoding;
 pub mod export;
 pub mod import;

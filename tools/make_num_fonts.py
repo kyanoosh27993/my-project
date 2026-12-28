@@ -39,10 +39,16 @@ def derive(src: Path, dst: Path) -> None:
         for d in range(10):
             table.cmap[0x30 + d] = cmap[0x06F0 + d]
 
-    # ۳) نام خانواده (فقط رکوردهای یونیکد)
+    # ۳) نام خانواده — نام PostScript (6) و Identifiers نمی‌توانند فاصله داشته باشند
+    suffix = "Num" if "Regular" in src.name else "Num"
     for rec in font["name"].names:
-        if rec.nameID in (1, 4, 6, 16) and rec.isUnicode():
+        if not rec.isUnicode():
+            continue
+        if rec.nameID in (1, 4, 16):
             rec.string = (rec.toUnicode() + " Num").encode("utf_16_be")
+        elif rec.nameID in (3, 6):
+            base = "VazirmatnNum" + ("-Bold" if "Bold" in src.name else "-Regular")
+            rec.string = (f"{base};UF;TR;GPOS" if rec.nameID == 3 else base).encode("utf_16_be")
 
     font.save(dst)
     print(f"{dst.name}: {dst.stat().st_size:,} bytes")

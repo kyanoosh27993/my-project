@@ -12,3 +12,8 @@ Thumbs.db
 # Never commit credentials
 Sn.txt
 *.token
+
+# crash dumps
+core
+core.*
+*.dmp
