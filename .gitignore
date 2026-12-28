@@ -1,0 +1,14 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+# Local toolchain (outside repo, safety net)
+/.toolchain/
+# Editors / OS noise
+*.bak
+.DS_Store
+Thumbs.db
+# Local test output
+/out/
+# Never commit credentials
+Sn.txt
+*.token
