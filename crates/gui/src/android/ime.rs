@@ -73,6 +73,16 @@ pub fn delete_surrounding(before: i32, after: i32) {
 static INSET_TOP: AtomicU32 = AtomicU32::new(0);
 static INSET_BOTTOM: AtomicU32 = AtomicU32::new(0);
 
+/// پاک‌کردن وضعیت (relaunch: android_main دوباره اجرا می‌شود)
+pub fn reset() {
+    if let Ok(mut q) = EVENTS.lock() {
+        q.clear();
+    }
+    INSET_TOP.store(0, Ordering::Relaxed);
+    INSET_BOTTOM.store(0, Ordering::Relaxed);
+    VISIBLE.store(false, Ordering::Relaxed);
+}
+
 /// از جاوا: insetهای پنجره (پیکسل؛ نسبت به خود پنجره)
 pub fn set_insets(top: f32, bottom: f32) {
     INSET_TOP.store(top.max(0.0).to_bits(), Ordering::Relaxed);

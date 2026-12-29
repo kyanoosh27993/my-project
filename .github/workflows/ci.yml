@@ -141,5 +141,10 @@ jobs:
             logcat.txt
             logcat-exit.txt
             logcat-destroy.txt
+            logcat-config.txt
+            logcat-interact.txt
+            emulator-landscape.png
+            emulator-resized.png
+            emulator-after-taps.png
             apk-out/*.apk
           if-no-files-found: ignore

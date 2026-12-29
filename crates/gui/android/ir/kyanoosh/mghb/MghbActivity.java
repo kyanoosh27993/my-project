@@ -234,6 +234,18 @@ public class MghbActivity extends android.app.NativeActivity {
     }
 
     @Override
+    public void finish() {
+        // glue (android-activity) بعد از بازگشت android_main بدون شرط finish() را صدا می‌زند.
+        // در relaunch (تغییر پیکربندی: destroy → create) این یعنی کشتن اکتیویتیِ تازه
+        // → برنامه بی‌پنجره می‌ماند (CI: FRAME_OK نیامد). در حالت relaunch نادیده می‌گیریم.
+        if (isChangingConfigurations()) {
+            android.util.Log.i("mghb", "finish() during relaunch ignored");
+            return;
+        }
+        super.finish();
+    }
+
+    @Override
     protected void onDestroy() {
         // winit 0.30 رویداد onDestroy را به برنامه نمی‌رساند و حلقهٔ رندر تمام نمی‌شود؛
         // اما glue اندروید رشتهٔ UI را تا توقف رشتهٔ native بلاک می‌کند → ANR (تست امولاتور).

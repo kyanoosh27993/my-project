@@ -79,17 +79,26 @@ static PENDING: Mutex<Vec<(i32, Pending)>> = Mutex::new(Vec::new());
 static VM: OnceLock<JavaVM> = OnceLock::new();
 /// مرجع سراسری Activity (unowned — مالک آن AndroidApp است تا پایان برنامه)
 static ACTIVITY_PTR: Mutex<usize> = Mutex::new(0);
-static TX: OnceLock<Sender<JobMsg>> = OnceLock::new();
+/// فرستادهٔ پیام به UI — در relaunch (android_main دوباره) جایگزین می‌شود
+static TX: Mutex<Option<Sender<JobMsg>>> = Mutex::new(None);
 /// AndroidApp (برای run_on_java_main_thread)
-static APP: OnceLock<android_activity::AndroidApp> = OnceLock::new();
+/// AndroidApp (برای run_on_java_main_thread) — در relaunch جایگزین می‌شود
+static APP: Mutex<Option<android_activity::AndroidApp>> = Mutex::new(None);
+
+fn app() -> Option<android_activity::AndroidApp> {
+    APP.lock().ok().and_then(|g| g.clone())
+}
 
 /// فرستادهٔ پیام به UI (از App هنگام ساخت Jobs)
 pub fn set_sender(tx: Sender<JobMsg>) {
-    let _ = TX.set(tx);
+    if let Ok(mut g) = TX.lock() {
+        *g = Some(tx);
+    }
 }
 
 fn send(msg: JobMsg) -> bool {
-    TX.get().map(|t| t.send(msg).is_ok()).unwrap_or(false)
+    let tx = TX.lock().ok().and_then(|g| g.clone());
+    tx.map(|t| t.send(msg).is_ok()).unwrap_or(false)
 }
 
 /// راه‌اندازی: ثبت AndroidApp/JavaVM/Activity (از `android_main`، پیش از eframe)
@@ -97,12 +106,21 @@ fn send(msg: JobMsg) -> bool {
 /// SAFETY: `app.activity_as_ptr()` مرجع global متعلق به همین AndroidApp است
 /// (unowned؛ تا پایان عمر AndroidApp معتبر است و آزاد نمی‌شود).
 pub unsafe fn init(app: android_activity::AndroidApp) {
-    let _ = APP.set(app.clone());
+    // در relaunch (تغییر پیکربندی → destroy → create) android_main دوباره اجرا می‌شود؛
+    // همهٔ وضعیت‌های سراسریِ اکتیویتیِ قبلی باید جایگزین/پاک شوند.
+    if let Ok(mut g) = APP.lock() {
+        *g = Some(app.clone());
+    }
     let vm = JavaVM::from_raw(app.vm_as_ptr().cast());
     let _ = VM.set(vm);
     if let Ok(mut p) = ACTIVITY_PTR.lock() {
         *p = app.activity_as_ptr() as usize;
     }
+    if let Ok(mut p) = PENDING.lock() {
+        p.clear();
+    }
+    DESTROYED.store(false, Ordering::Relaxed);
+    ime::reset();
 }
 
 /// اجرای بستن با `&mut Env` در رشتهٔ فعلی (attach در صورت نیاز)
@@ -114,7 +132,7 @@ pub fn with_env<T>(f: impl FnOnce(&mut Env) -> T) -> Option<T> {
 
 /// اجرای بستن در رشتهٔ جاوای اصلی (اکتیویتی فقط آنجا قابل استفاده است)
 pub fn on_java_main<F: FnOnce(&mut Env) + Send + 'static>(f: F) {
-    let Some(app) = APP.get() else {
+    let Some(app) = app() else {
         return;
     };
     let Some(vm) = VM.get() else {
@@ -566,15 +584,10 @@ pub fn cache_dir() -> std::path::PathBuf {
     use std::sync::OnceLock;
     static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let candidates: Vec<std::path::PathBuf> = APP
-            .get()
+        let candidates: Vec<std::path::PathBuf> = app()
             .and_then(|app| app.internal_data_path())
             .into_iter()
-            .chain(
-                APP.get()
-                    .and_then(|app| app.external_data_path())
-                    .into_iter(),
-            )
+            .chain(app().and_then(|app| app.external_data_path()).into_iter())
             .map(|p| p.join("cache"))
             .collect();
         for c in &candidates {

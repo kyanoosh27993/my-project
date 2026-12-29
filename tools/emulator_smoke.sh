@@ -189,6 +189,43 @@ adb logcat -d > "$OUT_DIR/logcat-interact.txt"
 grep -E "FATAL EXCEPTION|Fatal signal|panicked at|UnsatisfiedLinkError|No implementation found" "$OUT_DIR/logcat-interact.txt" >/dev/null && { grep -E "FATAL EXCEPTION|Fatal signal|panicked at|UnsatisfiedLinkError|No implementation found" -A 10 "$OUT_DIR/logcat-interact.txt" | head -40; fail "کرش/JNI در تعامل"; }
 adb exec-out screencap -p > "$OUT_DIR/emulator-after-taps.png" || true
 
+# --- تغییر پیکربندی واقعی: چرخش و تغییر اندازهٔ صفحه ---
+# اپ باید زنده بماند و فوکوس داشته باشد (بدون relaunch یا با relaunch تمیز: android_main دوباره
+# اجرا می‌شود؛ پس از آن اپ روی خانه است). glue بدون guard، relaunch را می‌کشت.
+count_starts() { adb logcat -d 2>/dev/null | grep -c "mghb-log: اجرای برنامه" || true; }
+alive_or_fail() {
+  local P; P=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r ')
+  [ -n "$P" ] || { adb logcat -d | grep -E "FATAL|AndroidRuntime|Fatal signal|panicked|mghb-log" | tail -60; fail "$1 (پروسهٔ اپ مرد)"; }
+  local F; F=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)
+  echo "$F" | grep -q "$PKG" || { echo "focus: $F"; adb logcat -d | grep -E "ANR in $PKG|FATAL|mghb-log" | tail -30; fail "$1 (پنجرهٔ اپ فوکوس ندارد)"; }
+}
+S0=$(count_starts); echo "starts before config changes: $S0"
+echo "== rotate to landscape"
+adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
+sleep 5
+alive_or_fail "بعد از چرخش"
+adb exec-out screencap -p > "$OUT_DIR/emulator-landscape.png" || true
+echo "== rotate back to portrait"
+adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+sleep 4
+alive_or_fail "بعد از چرخش برگشت"
+echo "== wm size 1000x2200"
+adb shell wm size 1000x2200 >/dev/null 2>&1 || true
+sleep 5
+alive_or_fail "بعد از تغییر اندازهٔ صفحه"
+adb exec-out screencap -p > "$OUT_DIR/emulator-resized.png" || true
+echo "== wm size reset"
+adb shell wm size reset >/dev/null 2>&1 || true
+sleep 4
+alive_or_fail "بعد از reset اندازه"
+S1=$(count_starts); echo "starts after config changes: $S1 (relaunch: $((S1 - S0)))"
+adb logcat -d > "$OUT_DIR/logcat-config.txt"
+if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at|ANR in $PKG|UnsatisfiedLinkError|No implementation found" "$OUT_DIR/logcat-config.txt"; then
+  grep -E "FATAL EXCEPTION|Fatal signal|panicked at|ANR in|UnsatisfiedLinkError|No implementation found" -A 10 "$OUT_DIR/logcat-config.txt" | head -40
+  fail "کرش/ANR در تغییر پیکربندی"
+fi
+
 # --- کلید بازگشت در خانه → برنامه به پس‌زمینه می‌رود؛ نباید کرش/ANR بدهد ---
 # (ANR پس از ۵ ثانیه ثبت می‌شود → حداقل ۹ ثانیه صبر؛ قبلاً با ۵ ثانیه با شانس سبز می‌شد)
 echo "== back key at home"

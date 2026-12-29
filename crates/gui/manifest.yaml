@@ -26,3 +26,6 @@ android:
           window_soft_input_mode: "adjustResize"
           exported: true
           hardware_accelerated: true
+          # همهٔ flagهای عمومی: تغییر پیکربندی نباید اکتیویتی را relaunch کند (glue پس از
+          # android_main بی‌شرط finish می‌زند). اگر مقدار بدهیم، پیش‌فرض‌های xbuild حذف می‌شوند.
+          config_changes: "mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|fontScale|uiMode|density|screenSize|smallestScreenSize|layoutDirection|colorMode|assetsPaths"
