@@ -111,6 +111,84 @@ for y in range(h):
 print(f"screencap {w}x{h}: {len(colors)} رنگ متمایز (نمونه‌گیری هر ۲۴px)")
 sys.exit(0 if len(colors) >= 12 else 'few colors')
 PY
+# --- تعامل واقعی: «افزودن فایل بانک» → انتخابگر سند (SAF) → Back → برگشت به اپ ---
+# این مسیر JNI nativeOnResult را واقعی exercises می‌کند (UnsatisfiedLinkError را CI رد می‌کند).
+purple_tap() {
+  # دکمهٔ Primary بنفش بزرگ در نیمهٔ پایین (نشان برنامه در بالا هم بنفش است)
+  adb exec-out screencap -p > "$OUT_DIR/tap.png" 2>/dev/null || return 1
+  python3 - "$OUT_DIR/tap.png" <<'PY'
+import struct, zlib, sys
+d = open(sys.argv[1], 'rb').read(); pos = 8; idat = b''; w = h = 0
+while pos < len(d):
+    ln, = struct.unpack('>I', d[pos:pos+4]); t = d[pos+4:pos+8]; body = d[pos+8:pos+8+ln]
+    if t == b'IHDR': w, h, bd, ct, _, _, il = struct.unpack('>IIBBBBB', body)
+    if t == b'IDAT': idat += body
+    pos += 12 + ln
+raw = zlib.decompress(idat); bpp = {2:3, 6:4, 0:1}[ct]; stride = w*bpp + 1
+# فقط هر ۸مین پیکسل و فقط ردیف‌های هر ۸مین خط؛ فیلترها را کامل اعمال می‌کنیم (پیکسل‌ها باید درست باشند)
+prev = bytearray(w*bpp); xs = []; ys = []
+for y in range(h):
+    f = raw[y*stride]; line = bytearray(raw[y*stride+1:(y+1)*stride])
+    for i in range(len(line)):
+        a = line[i-bpp] if i >= bpp else 0; b = prev[i]; c = prev[i-bpp] if i >= bpp else 0
+        if f == 1: line[i] = (line[i] + a) & 255
+        elif f == 2: line[i] = (line[i] + b) & 255
+        elif f == 3: line[i] = (line[i] + (a+b)//2) & 255
+        elif f == 4:
+            pa, pb, pc = abs(b-c), abs(a-c), abs(a+b-2*c)
+            pr = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+            line[i] = (line[i] + pr) & 255
+    if y % 8 == 0 and y > h // 2:
+        for x in range(0, w, 8):
+            r, g, b2 = line[x*bpp], line[x*bpp+1], line[x*bpp+2]
+            if 90 <= r <= 160 and 40 <= g <= 120 and b2 >= 220:
+                xs.append(x); ys.append(y)
+    prev = line
+if len(xs) < 10: sys.exit(1)
+print(sum(xs)//len(xs), sum(ys)//len(ys))
+PY
+}
+echo "== SAF round-trip"
+TAP=$(purple_tap || true)
+if [ -n "$TAP" ]; then
+  echo "tap on primary button at ($TAP)"
+  adb shell input tap $TAP
+  sleep 3
+  F_SAF=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)
+  echo "focus after tap: $F_SAF"
+  if echo "$F_SAF" | grep -qiE "documentsui|document"; then
+    echo "SAF picker opened ✓"
+    adb shell input keyevent 4   # انتخابگر را می‌بندد → onActivityResult(canceled) → nativeOnResult
+    sleep 3
+    F_BACK=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)
+    echo "focus after picker-back: $F_BACK"
+    echo "$F_BACK" | grep -q "$PKG" || echo "(هشدار: فوکوس برنگشت به اپ)"
+  else
+    echo "(انتخابگر سند باز نشد — شاید ضربه خطا خورد؛ ادامه)"
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 2
+  fi
+  PID3=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r ')
+  [ -n "$PID3" ] || { adb logcat -d | grep -E "FATAL|AndroidRuntime|UnsatisfiedLink|No implementation|mghb-log" | tail -60; fail "اپ پس از SAF کرش کرد"; }
+  adb logcat -d | grep -E "UnsatisfiedLinkError|No implementation found" >/dev/null && { adb logcat -d | grep -E "UnsatisfiedLinkError|No implementation found" | head -5; fail "خطای JNI در مسیر SAF"; }
+else
+  echo "(دکمهٔ Primary پیدا نشد — دیباگ: tap.png)"
+fi
+# --- ناوبری: ضربه روی هر تب پایین → اپ زنده بماند؛ برگشت به خانه ---
+echo "== nav taps"
+for i in 1 2 3 4; do
+  X=$(( 1080 - (i * 216 + 108) )); Y=2190
+  adb shell input tap $X $Y >/dev/null 2>&1 || true
+  sleep 2
+  PID4=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r ')
+  [ -n "$PID4" ] || { adb logcat -d | grep -E "FATAL|AndroidRuntime|panicked|mghb-log" | tail -60; fail "اپ پس از ضربه روی تب $i کرش کرد"; }
+done
+adb shell input tap 972 2190 >/dev/null 2>&1 || true   # خانه (راست‌ترین)
+sleep 2
+adb logcat -d > "$OUT_DIR/logcat-interact.txt"
+grep -E "FATAL EXCEPTION|Fatal signal|panicked at|UnsatisfiedLinkError|No implementation found" "$OUT_DIR/logcat-interact.txt" >/dev/null && { grep -E "FATAL EXCEPTION|Fatal signal|panicked at|UnsatisfiedLinkError|No implementation found" -A 10 "$OUT_DIR/logcat-interact.txt" | head -40; fail "کرش/JNI در تعامل"; }
+adb exec-out screencap -p > "$OUT_DIR/emulator-after-taps.png" || true
+
 # --- کلید بازگشت در خانه → برنامه به پس‌زمینه می‌رود؛ نباید کرش/ANR بدهد ---
 # (ANR پس از ۵ ثانیه ثبت می‌شود → حداقل ۹ ثانیه صبر؛ قبلاً با ۵ ثانیه با شانس سبز می‌شد)
 echo "== back key at home"
