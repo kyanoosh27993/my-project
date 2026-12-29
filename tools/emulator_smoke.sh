@@ -111,4 +111,15 @@ for y in range(h):
 print(f"screencap {w}x{h}: {len(colors)} رنگ متمایز (نمونه‌گیری هر ۲۴px)")
 sys.exit(0 if len(colors) >= 12 else 'few colors')
 PY
-echo "== OK: اپ روی امولاتور واقعاً فریم ترسیم کرد (FRAME_OK)، زنده ماند، فوکوس دارد و تصویر چندرنگ است"
+# --- کلید بازگشت در خانه → برنامه باید تمیز بسته شود (بدون کرش/ANR) ---
+echo "== back key at home (finish)"
+adb logcat -c 2>/dev/null || true
+adb shell input keyevent 4
+sleep 5
+adb logcat -d > "$OUT_DIR/logcat-exit.txt"
+if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at|ANR in $PKG|Input dispatching timed out" "$OUT_DIR/logcat-exit.txt"; then
+  grep -E "FATAL EXCEPTION|Fatal signal|panicked at|ANR in|Input dispatching" -A 10 "$OUT_DIR/logcat-exit.txt" | head -40
+  fail "کرش/ANR هنگام بستن برنامه با کلید بازگشت"
+fi
+echo "focus after back: $(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)"
+echo "== OK: اپ روی امولاتور واقعاً فریم ترسیم کرد (FRAME_OK)، زنده ماند، فوکوس دارد، تصویر چندرنگ است و با Back تمیز بسته شد"
