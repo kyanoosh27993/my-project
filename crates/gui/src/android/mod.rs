@@ -7,6 +7,7 @@
 //! - همهٔ فراخوانی‌های JNI از داخل `attach_current_thread(|env| …)` (jni 0.22 بستن را داخل callback می‌دهد).
 //! - رشته‌ها: `jni_str!`/`jni_sig!` (کدگذاری MUTF-8 زمان کامپایل) و `JNIString::new` برای متن پویا.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -499,6 +500,25 @@ pub extern "system" fn native_insets<'local>(
 ) {
     ime::set_insets(top.max(0) as f32, bottom.max(0) as f32);
     // بیدارکردن حلقهٔ رندر تا فریم با inset تازه کشیده شود (بدون رویداد ورودی، فریم تازه نمی‌آید)
+    send(JobMsg::Wake);
+}
+
+/// اکتیویتی در حال destroy است (از `MghbActivity.onDestroy`، پیش از super) → حلقهٔ رندر
+/// باید با `ViewportCommand::Close` تمام شود تا رشتهٔ native بایستد؛ glue اندروید رشتهٔ UI
+/// را تا آن لحظه بلاک می‌کند (وگرنه ANR).
+static DESTROYED: AtomicBool = AtomicBool::new(false);
+
+pub fn destroyed() -> bool {
+    DESTROYED.load(Ordering::Relaxed)
+}
+
+#[jni::jni_mangle("ir.kyanoosh.mghb.MghbActivity")]
+pub extern "system" fn native_destroyed<'local>(
+    _env: jni::EnvUnowned<'local>,
+    _class: JObject<'local>,
+) {
+    crate::crash::push("onDestroy → بستن حلقهٔ رندر");
+    DESTROYED.store(true, Ordering::Relaxed);
     send(JobMsg::Wake);
 }
 

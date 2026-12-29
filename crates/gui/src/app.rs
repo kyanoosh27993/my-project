@@ -879,6 +879,12 @@ impl App {
         self.poll_jobs(&ctx);
         self.apply_theme_and_zoom(&ctx);
         self.handle_screenshot(&ctx);
+        // اندروید: اکتیویتی در حال destroy → حلقه را ببند (رشتهٔ native باید بایستد؛ وگرنه ANR)
+        #[cfg(target_os = "android")]
+        if crate::android::destroyed() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
         let t = self.tokens(&ctx);
         crate::widgets::set_tokens(&ctx, t);
         t.apply(&ctx);

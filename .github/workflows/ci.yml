@@ -139,5 +139,7 @@ jobs:
           path: |
             emulator.png
             logcat.txt
+            logcat-exit.txt
+            logcat-destroy.txt
             apk-out/*.apk
           if-no-files-found: ignore

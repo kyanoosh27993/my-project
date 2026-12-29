@@ -131,6 +131,8 @@ jobs:
             target/android/SHA256SUMS.txt
             emulator.png
             logcat.txt
+            logcat-exit.txt
+            logcat-destroy.txt
           if-no-files-found: error
 
   draft-release:

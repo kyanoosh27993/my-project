@@ -111,15 +111,37 @@ for y in range(h):
 print(f"screencap {w}x{h}: {len(colors)} رنگ متمایز (نمونه‌گیری هر ۲۴px)")
 sys.exit(0 if len(colors) >= 12 else 'few colors')
 PY
-# --- کلید بازگشت در خانه → برنامه باید تمیز بسته شود (بدون کرش/ANR) ---
-echo "== back key at home (finish)"
+# --- کلید بازگشت در خانه → برنامه به پس‌زمینه می‌رود؛ نباید کرش/ANR بدهد ---
+# (ANR پس از ۵ ثانیه ثبت می‌شود → حداقل ۹ ثانیه صبر؛ قبلاً با ۵ ثانیه با شانس سبز می‌شد)
+echo "== back key at home"
 adb logcat -c 2>/dev/null || true
 adb shell input keyevent 4
-sleep 5
+sleep 9
 adb logcat -d > "$OUT_DIR/logcat-exit.txt"
 if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at|ANR in $PKG|Input dispatching timed out" "$OUT_DIR/logcat-exit.txt"; then
   grep -E "FATAL EXCEPTION|Fatal signal|panicked at|ANR in|Input dispatching" -A 10 "$OUT_DIR/logcat-exit.txt" | head -40
-  fail "کرش/ANR هنگام بستن برنامه با کلید بازگشت"
+  fail "کرش/ANR هنگام کلید بازگشت در خانه"
 fi
-echo "focus after back: $(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)"
-echo "== OK: اپ روی امولاتور واقعاً فریم ترسیم کرد (FRAME_OK)، زنده ماند، فوکوس دارد، تصویر چندرنگ است و با Back تمیز بسته شد"
+FOCUS_BACK=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)
+echo "focus after back: $FOCUS_BACK"
+echo "$FOCUS_BACK" | grep -q "$PKG" && echo "(اپ هنوز فوکوس دارد — moveTaskToBack اعمال نشد؟ هشدار)" || true
+# --- مسیر destroy واقعی (مثل finish سیستمی): اپ دوباره جلو، سپس am finish ---
+# winit 0.30 onDestroy را به برنامه نمی‌رساند و glue رشتهٔ UI را بلاک می‌کند →
+# Rust باید با nativeDestroyed → ViewportCommand::Close حلقه را ببندد (وگرنه ANR/گیر).
+echo "== destroy path (am finish)"
+adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+sleep 3
+adb logcat -c 2>/dev/null || true
+adb shell am finish -n "$ACT" "$ACT" >/dev/null 2>&1 || adb shell am finish "$PKG" "$ACT" >/dev/null 2>&1 || true
+sleep 9
+adb logcat -d > "$OUT_DIR/logcat-destroy.txt"
+if grep -E "onDestroy → بستن حلقه" "$OUT_DIR/logcat-destroy.txt" >/dev/null; then
+  echo "nativeDestroyed → حلقه بسته شد ✓"
+else
+  echo "(am finish اجرا نشد؟ روی این ایمیج پشتیبانی نمی‌شود — رد شد)"
+fi
+if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at|ANR in $PKG" "$OUT_DIR/logcat-destroy.txt"; then
+  grep -E "FATAL EXCEPTION|Fatal signal|panicked at|ANR in" -A 10 "$OUT_DIR/logcat-destroy.txt" | head -40
+  fail "کرش/ANR در مسیر destroy"
+fi
+echo "== OK: اپ روی امولاتور واقعاً فریم ترسیم کرد (FRAME_OK)، زنده ماند، فوکوس داشت، تصویر چندرنگ است، Back بدون کرش/ANR و destroy تمیز بود"

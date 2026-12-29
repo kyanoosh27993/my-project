@@ -48,6 +48,8 @@ public class MghbActivity extends android.app.NativeActivity {
     public static native void nativeDeleteSurrounding(int before, int after);
     /** insetهای پنجره (پیکسل): بالا = نوار وضعیت/بریدگی صفحه، پایین = صفحه‌کلید/ناوبری */
     public static native void nativeInsets(int top, int bottom);
+    /** اکتیویتی در حال destroy است → حلقهٔ رندر باید تمیز تمام شود (وگرنه ANR) */
+    public static native void nativeDestroyed();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -210,6 +212,13 @@ public class MghbActivity extends android.app.NativeActivity {
 
     @Override
     protected void onDestroy() {
+        // winit 0.30 رویداد onDestroy را به برنامه نمی‌رساند و حلقهٔ رندر تمام نمی‌شود؛
+        // اما glue اندروید رشتهٔ UI را تا توقف رشتهٔ native بلاک می‌کند → ANR (تست امولاتور).
+        // اول به Rust خبر می‌دهیم تا حلقه را ببندد، بعد super (که منتظر می‌ماند).
+        try {
+            nativeDestroyed();
+        } catch (UnsatisfiedLinkError ignored) {
+        }
         if (layoutListener != null) {
             View root = getWindow().getDecorView().getRootView();
             if (root.getViewTreeObserver().isAlive()) {
@@ -260,9 +269,11 @@ public class MghbActivity extends android.app.NativeActivity {
         });
     }
 
-    /** بستن برنامه (کلید بازگشت در صفحهٔ خانه) */
+    /** کلید بازگشت در صفحهٔ خانه → برنامه به پس‌زمینه می‌رود (مثل Home).
+     *  finish() نکنیم: onDestroy روی رشتهٔ UI تا توقف رشتهٔ native بلاک می‌کند و چون
+     *  winit 0.30 حلقه را روی Destroy نمی‌بندد → ANR («برنامه پاسخ نمی‌دهد»). */
     public void finishApp() {
-        runOnUiThread(this::finish);
+        runOnUiThread(() -> moveTaskToBack(true));
     }
 
     /** پیام خطای راه‌اندازی (از Rust صدا زده می‌شود) — هیچ شکست بی‌صدی نداریم */
@@ -273,7 +284,12 @@ public class MghbActivity extends android.app.NativeActivity {
                         .setTitle("خطای راه‌اندازی — مغایرت‌گیری هوشمند بانکی")
                         .setMessage(msg == null ? "خطای نامشخص" : msg)
                         .setCancelable(false)
-                        .setPositiveButton("بستن برنامه", (di, which) -> finish())
+                        // پایان سریع بدون onDestroy (همان مسیر ANR) — برنامه به‌هرحال اجرا نشده
+                        .setPositiveButton("بستن برنامه", (di, which) -> {
+                            di.dismiss();
+                            android.os.Process.killProcess(android.os.Process.myPid());
+                            System.exit(2);
+                        })
                         .create();
                 d.show();
                 d.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
