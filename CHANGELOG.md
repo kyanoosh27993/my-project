@@ -8,6 +8,8 @@
 - **اندروید**: `MghbActivity` (جاوا → dex) با SAF (`OPEN_DOCUMENT`/`CREATE_DOCUMENT`)، IME فارسی، Back، ارتفاع صفحه‌کلید؛ JNI با `jni 0.22`. ساخت: `tools/build_apk.sh` (javac→d8→xbuild→dex→zipalign→apksigner→تأیید ساختاری). امضای رسمی با `MGHB_KEYSTORE`.
 - **رندرکننده**: حذف `probe_wgpu`/`pollster`؛ wgpu (DX12|VULKAN|GL، LowPower) → fallback glow؛ اندروید هم wgpu→glow؛ حداقل پنجره ۷۲۰×۴۸۰.
 - **پروفایل ریلیز**: lto=fat، codegen-units=1، strip، panic=abort (+ `release-smoke` برای CI).
+- **اندروید — رفع «اجرای بی‌پنجره» (موج ۸)**: `NativeOptions.android_app` هرگز ست نمی‌شد → eframe هر دو رندرکننده را رد می‌کرد («missing required android_app») و پروسهٔ اپ بدون پنجره زنده می‌ماند (همان «APK اجرا نمی‌شود» قبلی). اکنون هر تلاش clone خودش از `AndroidApp` را می‌گیرد؛ `MghbActivity` با `System.loadLibrary` کتابخانه را در namespace کلاس‌لودر ثبت می‌کند (متدهای native جاوا قبلاً `UnsatisfiedLinkError` می‌دادند؛ `NativeActivity` فقط dlopen می‌کند)؛ فایل‌های موقت به پوشهٔ کش اپ می‌روند (`/tmp` روی اندروید نیست)؛ شکست کامل رندر → `AlertDialog` فارسی روی گوشی (نه صفحهٔ خالی).
+- **آزمون امولاتور سخت‌گیرانه**: اپ بعد از اولین فریم واقعی خط `FRAME_OK` می‌نویسد؛ CI بدون آن، بدون فوکوس پنجرهٔ اپ، یا با `UnsatisfiedLinkError`/پانیک در logcat رد می‌شود (قبلاً «پروسهٔ زنده + PNG چندرنگ» صفحهٔ لانچر را هم قبول می‌کرد — مثبت کاذب).
 - **CI تأیید واقعی**: فرمت/تست سخت‌گیرانه؛ ویندوز: اسموک اجرا + اسکرین‌شات چندرنگ (wgpu/DX12 روی WARP)؛ اندروید: ساخت APK با dex + اجرا روی امولاتور API 34 با `pidof`/`screencap`/`logcat`؛ ریلز فقط **درفت** (انتشار نهایی دستی پس از بررسی).
 - اسکرین‌شات‌های گیت‌هاب جایگزین شدند (خانه/بازبینی/نتایج v3 + گوشی).
 

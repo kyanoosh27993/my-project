@@ -28,6 +28,19 @@ public class MghbActivity extends android.app.NativeActivity {
     private int imeInset = 0;
     private ViewTreeObserver.OnGlobalLayoutListener layoutListener;
 
+    // NativeActivity کتابخانه را با dlopen مستقیم (loadNativeCode) بار می‌کند و آن را در
+    // فهرست کتابخانه‌های کلاس‌لودرِ ART ثبت نمی‌کند → متدهای native این کلاس resolve نمی‌شدند
+    // (UnsatisfiedLinkError در لاگ). System.loadLibrary از خود کلاس، همان namespace را
+    // fill می‌کند و چون قبل از onCreate اجرا می‌شود فقط یک نسخه از کتابخانه بار می‌شود.
+    // نام باید با meta-data android.app.lib_name (نام کرت: mghb_gui) یکی باشد.
+    static {
+        try {
+            System.loadLibrary("mghb_gui");
+        } catch (UnsatisfiedLinkError e) {
+            android.util.Log.e("mghb", "System.loadLibrary(mghb_gui) failed", e);
+        }
+    }
+
     // ----- native (تعریف در crates/gui/src/android/mod.rs) -----
     public static native void nativeOnResult(int req, int res, String uri);
     public static native void nativeCommitText(String text);
@@ -237,5 +250,23 @@ public class MghbActivity extends android.app.NativeActivity {
     /** بستن برنامه (کلید بازگشت در صفحهٔ خانه) */
     public void finishApp() {
         runOnUiThread(this::finish);
+    }
+
+    /** پیام خطای راه‌اندازی (از Rust صدا زده می‌شود) — هیچ شکست بی‌صدی نداریم */
+    public void showError(final String msg) {
+        runOnUiThread(() -> {
+            try {
+                android.app.AlertDialog d = new android.app.AlertDialog.Builder(this)
+                        .setTitle("خطای راه‌اندازی — مغایرت‌گیری هوشمند بانکی")
+                        .setMessage(msg == null ? "خطای نامشخص" : msg)
+                        .setCancelable(false)
+                        .setPositiveButton("بستن برنامه", (di, which) -> finish())
+                        .create();
+                d.show();
+                d.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            } catch (Exception e) {
+                android.util.Log.e("mghb", "showError failed", e);
+            }
+        });
     }
 }

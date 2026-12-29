@@ -1,40 +1,89 @@
 #!/usr/bin/env bash
 # اجرای واقعی APK روی امولاتور اندروید (صدا زده می‌شود از android-emulator-runner؛ خط‌به‌خط اجرا نمی‌شود)
-# آرگومان: مسیر APK، [پایداری ثانیه]
+# آرگومان: مسیر APK، [حداکثر ثانیه انتظار برای فریم]، [پوشهٔ خروجی]
+#
+# درسِ اجرای ۲۰۲۶-۱۲-۲۸: «پروسه زنده + PNG چندرنگ» مثبت کاذب داد — eframe بدون android_app
+# پنجره نمی‌ساخت، پروندهٔ اپ بی‌پنجره زنده می‌ماند و اسکرین‌شات صفحهٔ خانهٔ لانچر بود.
+# حالا تنها گواهِ موفقیت، خط FRAME_OK است که برنامه بعد از ترسیم اولین فریم واقعی می‌نویسد،
+# به‌علاوهٔ فوکوس پنجرهٔ اپ و نبودِ خطای JNI/کرش در logcat.
 set -u
-APK="${1:?APK path}"; WAIT="${2:-12}"
+APK="${1:?APK path}"; MAX_WAIT="${2:-90}"
 OUT_DIR="${3:-.}"
-fail() { echo "::error::$*"; exit 1; }
+PKG="ir.kyanoosh.mghb"
+ACT="$PKG/$PKG.MghbActivity"
+mkdir -p "$OUT_DIR"
+fail() { echo "::error::$*"; adb logcat -d > "$OUT_DIR/logcat.txt" 2>/dev/null || true; exit 1; }
 
+echo "== clear logcat"
+adb logcat -c 2>/dev/null || true
 echo "== install: $APK"
 adb install -r -t "$APK" || fail "adb install ناموفق"
 echo "== start"
-adb shell am start -W -n ir.kyanoosh.mghb/ir.kyanoosh.mghb.MghbActivity || fail "am start ناموفق"
-sleep "$WAIT"
-echo "== alive?"
-PID=$(adb shell pidof ir.kyanoosh.mghb || true)
-[ -n "$PID" ] || { echo "برنامه زنده نیست (کرش؟)"; adb logcat -d | grep -E "FATAL EXCEPTION|panic|RustStdoutStderr|UnsatisfiedLinkError|mghb|AndroidRuntime" | tail -80; adb logcat -d > "$OUT_DIR/logcat.txt"; fail "APK روی امولاتور کرش کرد"; }
-echo "pid=$PID"
-adb shell dumpsys window windows 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" || true
+adb shell am start -W -n "$ACT" || fail "am start ناموفق"
+
+# --- انتظار برای اولین فریم واقعی (بدون آن، هر چیز دیگری بی‌معناست) ---
+PID=""
+FRAME_LINE=""
+t0=$(date +%s)
+while :; do
+  PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r ')
+  if [ -z "$PID" ]; then
+    echo "برنامه زنده نیست (کرش؟)"
+    adb logcat -d | grep -E "FATAL EXCEPTION|panicked at|RustStdoutStderr|UnsatisfiedLinkError|AndroidRuntime" | tail -120
+    fail "APK روی امولاتور کرش کرد (pidof خالی)"
+  fi
+  FRAME_LINE=$(adb logcat -d 2>/dev/null | grep -E "mghb-log: FRAME_OK" | tail -1)
+  if [ -n "$FRAME_LINE" ]; then break; fi
+  if [ $(( $(date +%s) - t0 )) -ge "$MAX_WAIT" ]; then
+    echo "== mghb-log lines:"; adb logcat -d | grep -E "mghb-log" | tail -40
+    fail "FRAME_OK در $MAX_WAIT ثانیه نیامد — پنجره/رندر ساخته نشد"
+  fi
+  sleep 3
+done
+echo "== FRAME_OK ✓ pid=$PID"
+echo "$FRAME_LINE"
+
+# --- پایداری: چند ثانیه بعد از فریم هم زنده بماند ---
+sleep 6
+PID2=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r ')
+[ -n "$PID2" ] || { adb logcat -d | grep -E "FATAL EXCEPTION|panicked at|RustStdoutStderr" | tail -80; fail "برنامه بعد از فریم اول کرش کرد"; }
+echo "pid after settle: $PID2"
+
+# --- خطاهای قطعی در logcat ---
+adb logcat -d > "$OUT_DIR/logcat.txt"
+if grep -qE "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at|No implementation found" "$OUT_DIR/logcat.txt"; then
+  echo "== خطاهای logcat:"; grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at|No implementation found" -A 12 "$OUT_DIR/logcat.txt" | head -80
+  fail "کرش/پانیک/خطای JNI در logcat"
+fi
+if grep -qE "mghb-log: خطای اجرای اندروید" "$OUT_DIR/logcat.txt"; then
+  fail "خطای اجرای اندروید (هر دو رندرکننده شکست خوردند)"
+fi
+
+# --- پنجرهٔ اپ باید فوکوس داشته باشد (نه لانچر/صفحهٔ خالی) ---
+echo "== focus"
+FOCUS=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -3)
+echo "$FOCUS"
+echo "$FOCUS" | grep -q "$PKG" || fail "پنجرهٔ اپ فوکوس ندارد (شاید لانچر/اسپلش دیده می‌شود)"
+
+# --- اسکرین‌شات ---
 echo "== screencap"
 adb exec-out screencap -p > "$OUT_DIR/emulator.png" || fail "screencap ناموفق"
 ls -la "$OUT_DIR/emulator.png"
-echo "== logcat"
-adb logcat -d > "$OUT_DIR/logcat.txt"
-if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at" "$OUT_DIR/logcat.txt"; then
-  grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|panicked at" -A 20 "$OUT_DIR/logcat.txt" | head -60
-  fail "کرش/پانیک در لاگ"
-fi
+
+# --- گزارش کرش اپ (نباید باشد) ---
 echo "== crash log from app (نباید باشد)"
-adb shell "run-as ir.kyanoosh.mghb cat files/mghb-crash-log.txt" 2>/dev/null \
-  || adb shell "cat /sdcard/Android/data/ir.kyanoosh.mghb/files/mghb-crash-log.txt" 2>/dev/null \
-  || echo "(فایل کرش نیست — خوب)"
+adb shell "run-as $PKG cat files/mghb-crash-log.txt" 2>/dev/null \
+  || echo "(run-as در دسترس نیست — اپ debuggable نیست؛ گزارش فقط از logcat)"
+
 echo "== renderer lines"
-grep -E "mghb-log|رندرکننده|wgpu" "$OUT_DIR/logcat.txt" | head -20 || true
+grep -E "mghb-log" "$OUT_DIR/logcat.txt" | head -20 || true
+echo "$FRAME_LINE" | grep -q "FRAME_OK" || fail "FRAME_LINE گم شد"
+
+# --- PNG باید چندرنگ باشد (نه تک‌رنگ/خالی) ---
 echo "== RENDER CHECK: تصویر باید چندرنگ باشد"
-python3 - <<'PY' || fail "screencap تک‌رنگ/خالی است"
+python3 - "$OUT_DIR/emulator.png" <<'PY' || fail "screencap تک‌رنگ/خالی است"
 import struct, zlib, sys, collections
-p = "emulator.png" if __import__('os').path.exists("emulator.png") else sys.argv[1]
+p = sys.argv[1]
 d = open(p, 'rb').read()
 if d[:8] != b'\x89PNG\r\n\x1a\n': sys.exit('not png')
 pos = 8; idat = b''; w = h = 0
@@ -62,4 +111,4 @@ for y in range(h):
 print(f"screencap {w}x{h}: {len(colors)} رنگ متمایز (نمونه‌گیری هر ۲۴px)")
 sys.exit(0 if len(colors) >= 12 else 'few colors')
 PY
-echo "== OK: برنامه روی امولاتور زنده و رندر چندرنگ است"
+echo "== OK: اپ روی امولاتور واقعاً فریم ترسیم کرد (FRAME_OK)، زنده ماند، فوکوس دارد و تصویر چندرنگ است"

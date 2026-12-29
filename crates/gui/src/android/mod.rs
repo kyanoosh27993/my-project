@@ -527,6 +527,59 @@ pub fn hide_keyboard() {
     });
 }
 
+/// پوشهٔ کش نوشتنی (فایل‌های موقت): `/tmp` روی اندروید وجود ندارد؛
+/// از مسیر دادهٔ اپ استفاده می‌کنیم و فقط در بدترین حالت به temp_dir برمی‌گردیم.
+pub fn cache_dir() -> std::path::PathBuf {
+    use std::sync::OnceLock;
+    static DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let candidates: Vec<std::path::PathBuf> = APP
+            .get()
+            .and_then(|app| app.internal_data_path())
+            .into_iter()
+            .chain(
+                APP.get()
+                    .and_then(|app| app.external_data_path())
+                    .into_iter(),
+            )
+            .map(|p| p.join("cache"))
+            .collect();
+        for c in &candidates {
+            if std::fs::create_dir_all(c).is_ok() {
+                // مطمئن شویم واقعاً نوشتنی است
+                let probe = c.join(".probe");
+                if std::fs::write(&probe, b"").is_ok() {
+                    let _ = std::fs::remove_file(&probe);
+                    return c.clone();
+                }
+            }
+        }
+        std::env::temp_dir()
+    })
+    .clone()
+}
+
+/// نمایش پیام خطای راه‌اندازی روی گوشی (AlertDialog راست‌به‌چپ) — هیچ شکست بی‌صدی نمی‌خواهیم.
+/// اگر اکتیویتی در دسترس نبود، پیام در لاگ/فایل گزارش می‌ماند.
+pub fn show_error(msg: &str) {
+    // اجرا روی رشتهٔ اصلی جاوا: android_main روی رشتهٔ NativeActivity است نه UI
+    let msg = msg.to_string();
+    on_java_main(move |env| {
+        if let Some(act) = activity(env) {
+            let text = match env.new_string(msg) {
+                Ok(s) => s,
+                Err(_) => return,
+            };
+            let _ = env.call_method(
+                act,
+                jni::jni_str!("showError"),
+                jni::jni_sig!("(Ljava/lang/String;)V"),
+                &[JValue::Object(&text)],
+            );
+        }
+    });
+}
+
 /// بستن برنامه (کلید بازگشت در صفحهٔ خانه)
 pub fn finish_app() {
     on_java_main(|env| {

@@ -176,6 +176,11 @@ fn show_desktop_error(msg: &str) {
 // ---------------------------------------------------------------------------
 
 /// ورود اندروید: ثبت کرش در مسیرهای دادهٔ اپ + NativeOptions با AndroidApp
+///
+/// نکتهٔ حیاتی: eframe روی اندروید بدون `NativeOptions.android_app` هر دو رندرکننده را
+/// رد می‌کند («missing required android_app») و پروسهٔ اپ بدون پنجره زنده می‌ماند —
+/// یک «شکست بی‌صدای» که در آزمون امولاتورِ قبلی مثبت کاذب داد. هر تلاش باید clone خودش
+/// را بدهد چون eframe مقدار را `take()` می‌کند.
 #[cfg(target_os = "android")]
 pub fn run_android(app: android_activity::AndroidApp) {
     // اول از همه: مسیرهای گزارش — internal همیشه نوشتنی است؛
@@ -204,15 +209,28 @@ pub fn run_android(app: android_activity::AndroidApp) {
         sdk_ver
     ));
 
+    let opts = |renderer: eframe::Renderer| {
+        let mut o = make_opts(renderer);
+        o.android_app = Some(app.clone());
+        o
+    };
     // اندروید: wgpu (backend GL/GLES 3.0+) → fallback glow
     crash::set_silent(true);
-    let first = run_app(make_opts(eframe::Renderer::Wgpu), None, None, false);
+    let first = run_app(opts(eframe::Renderer::Wgpu), None, None, false);
     crash::set_silent(false);
     if let Err(err) = first {
         crash::push(format!("wgpu روی اندروید شکست خورد: {err}؛ تلاش با glow …"));
-        if let Err(err2) = run_app(make_opts(eframe::Renderer::Glow), None, None, false) {
-            crash::push(format!("خطای اجرای اندروید: {err2}"));
-            eprintln!("خطای اجرای اندروید: {err2}");
+        if let Err(err2) = run_app(opts(eframe::Renderer::Glow), None, None, false) {
+            let msg = format!(
+                "راه‌اندازی رابط گرافیکی روی اندروید ناموفق بود!\n\n\
+                 رندرکنندهٔ ۱ (wgpu): {err}\n\
+                 رندرکنندهٔ ۲ (glow): {err2}\n\n\
+                 این خطا در فایل گزارش ذخیره شد؛ آن را برای پشتیبانی ارسال کنید."
+            );
+            crash::push(&msg);
+            eprintln!("خطای اجرای اندروید: {msg}");
+            // هیچ خروج بی‌صدی: پیام روی صفحهٔ گوشی نمایش داده می‌شود
+            crate::android::show_error(&msg);
         }
     }
 }

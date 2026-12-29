@@ -121,7 +121,7 @@ jobs:
           profile: pixel_6
           ram-size: 2048M
           disable-animations: true
-          script: bash tools/emulator_smoke.sh "$(ls target/android/*x64*.apk | head -1)" 12 "$PWD"
+          script: bash tools/emulator_smoke.sh "$(ls target/android/*x64*.apk | head -1)" 90 "$PWD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

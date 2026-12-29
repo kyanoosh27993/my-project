@@ -348,7 +348,8 @@ fn export_to_bytes(
     kind: Kind,
 ) -> Option<Vec<u8>> {
     use std::io::Write as _;
-    let tmp = std::env::temp_dir().join(format!(
+    // `/tmp` روی اندروید نیست → پوشهٔ کشِ دادهٔ اپ (نوشتنی در همهٔ APIها)
+    let tmp = crate::android::cache_dir().join(format!(
         "mghb-export-{}.{}",
         std::process::id(),
         kind_label(kind)

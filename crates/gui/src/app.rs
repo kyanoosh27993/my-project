@@ -283,6 +283,12 @@ pub struct App {
     pub show_about: bool,
     /// کلید بازگشت اندروید (در raw_input_hook ثبت؛ در ui_frame مصرف)
     pub back_requested: bool,
+    /// نام رندرکنندهٔ فعال (wgpu/glow) برای گزارش FRAME_OK
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub renderer_name: &'static str,
+    /// اولین فریم ترسیم شد؟ (اندروید: سیگنال «رندر واقعی» برای آزمون CI)
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub frame_logged: bool,
 
     pub shot: Option<ShotState>,
     pub demo: bool,
@@ -314,6 +320,12 @@ impl App {
             exports_paths: Default::default(),
             show_about: false,
             back_requested: false,
+            renderer_name: if cc.wgpu_render_state.is_some() {
+                "wgpu"
+            } else {
+                "glow"
+            },
+            frame_logged: false,
             shot: screenshot.map(|path| ShotState {
                 started: Instant::now(),
                 requested: false,
@@ -859,6 +871,21 @@ impl App {
         self.bg.paint(&ctx, t, screen);
         crate::shell::show(self, root);
         crate::widgets::toasts(&ctx, &mut self.toasts);
+        // اندروید: گواه رندر واقعی (eframe با android_app گم‌شده پنجره نمی‌ساخت ولی پروسه
+        // زنده می‌ماند → آزمون CI FRAME_OK را الزام می‌کند)
+        #[cfg(target_os = "android")]
+        if !self.frame_logged {
+            self.frame_logged = true;
+            let sz = ctx.content_rect().size();
+            crash::push(format!(
+                "FRAME_OK renderer={} {}x{} ppp={:.2} mobile={}",
+                self.renderer_name,
+                sz.x as i32,
+                sz.y as i32,
+                ctx.pixels_per_point(),
+                t.mobile
+            ));
+        }
         self.bg.request_repaint(&ctx, t.mobile);
         if self.show_about {
             crate::pages::settings::about_modal(self, &ctx);
