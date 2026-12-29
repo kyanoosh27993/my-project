@@ -108,7 +108,7 @@ jobs:
       - name: نصب xbuild (نسخهٔ فعال از گیت‌هاب)
         run: cargo install --git https://github.com/rust-mobile/xbuild --locked xbuild
       - name: ساخت APK x64 (برای امولاتور) با dex
-        run: MGHB_ARCHS=x64 MGHB_OUT=$PWD/apk-out bash tools/build_apk.sh
+        run: MGHB_ARCHS="arm64 x64" MGHB_OUT=$PWD/apk-out bash tools/build_apk.sh
       - name: تأیید ساختاری APK (aapt/apksigner/dex)
         run: |
           APK=$(ls apk-out/*.apk | head -1)
@@ -131,7 +131,7 @@ jobs:
           profile: pixel_6
           ram-size: 2048M
           disable-animations: true
-          script: bash tools/emulator_smoke.sh "$(ls apk-out/*.apk | head -1)" 90 "$PWD"
+          script: bash tools/emulator_smoke.sh "$(ls apk-out/*x64*.apk | head -1)" 90 "$PWD"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -129,16 +129,19 @@ echo "$FOCUS_BACK" | grep -q "$PKG" && echo "(اپ هنوز فوکوس دارد 
 # winit 0.30 onDestroy را به برنامه نمی‌رساند و glue رشتهٔ UI را بلاک می‌کند →
 # Rust باید با nativeDestroyed → ViewportCommand::Close حلقه را ببندد (وگرنه ANR/گیر).
 echo "== destroy path (am finish)"
-adb shell am start -W -n "$ACT" >/dev/null 2>&1 || true
+adb shell am start -W -n "$ACT" 2>&1 | grep -E "Status|Error" || true
 sleep 3
 adb logcat -c 2>/dev/null || true
-adb shell am finish -n "$ACT" "$ACT" >/dev/null 2>&1 || adb shell am finish "$PKG" "$ACT" >/dev/null 2>&1 || true
+# فرم صحیح: am finish <package> <component>  (خروجی نشان داده می‌شود)
+AM_OUT=$(adb shell am finish "$PKG" "$ACT" 2>&1 | tr -d '\r')
+echo "am finish → $AM_OUT"
 sleep 9
 adb logcat -d > "$OUT_DIR/logcat-destroy.txt"
 if grep -E "onDestroy → بستن حلقه" "$OUT_DIR/logcat-destroy.txt" >/dev/null; then
   echo "nativeDestroyed → حلقه بسته شد ✓"
 else
-  echo "(am finish اجرا نشد؟ روی این ایمیج پشتیبانی نمی‌شود — رد شد)"
+  echo "(nativeDestroyed دیده نشد — شاید am finish اجرا نشد؛ لاگ: logcat-destroy.txt)"
+  grep -E "$PKG" "$OUT_DIR/logcat-destroy.txt" | grep -E "ActivityManager|ActivityTaskManager|WindowManager" | tail -5 || true
 fi
 if grep -qE "FATAL EXCEPTION|Fatal signal|panicked at|ANR in $PKG" "$OUT_DIR/logcat-destroy.txt"; then
   grep -E "FATAL EXCEPTION|Fatal signal|panicked at|ANR in" -A 10 "$OUT_DIR/logcat-destroy.txt" | head -40
