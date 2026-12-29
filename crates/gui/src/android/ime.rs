@@ -18,8 +18,6 @@ pub enum ImeEvent {
 }
 
 static EVENTS: Mutex<Vec<ImeEvent>> = Mutex::new(Vec::new());
-/// ارتفاع صفحه‌کلید (پیکسل منطقی) — برای جابه‌جایی برگه‌های پایین
-static INSET: AtomicU32 = AtomicU32::new(0);
 /// صفحه‌کلید روشن است؟ (برای هم‌زمان‌سازی state)
 static VISIBLE: AtomicBool = AtomicBool::new(false);
 
@@ -62,14 +60,24 @@ pub fn delete_surrounding(before: i32, after: i32) {
     }
 }
 
-/// از جاوا: ارتفاع IME (پیکسل)
-pub fn set_inset(px: f32) {
-    INSET.store(px.to_bits(), Ordering::Relaxed);
+/// insetهای پنجره (پیکسل): بالا = نوار وضعیت، پایین = صفحه‌کلید/ناوبری
+static INSET_TOP: AtomicU32 = AtomicU32::new(0);
+static INSET_BOTTOM: AtomicU32 = AtomicU32::new(0);
+
+/// از جاوا: insetهای پنجره (پیکسل؛ نسبت به خود پنجره)
+pub fn set_insets(top: f32, bottom: f32) {
+    INSET_TOP.store(top.max(0.0).to_bits(), Ordering::Relaxed);
+    INSET_BOTTOM.store(bottom.max(0.0).to_bits(), Ordering::Relaxed);
 }
 
-/// ارتفاع صفحه‌کلید (پیکسل؛ ۰ = پنهان)
+/// inset بالای پنجره (پیکسل؛ نوار وضعیت) — ۰ = بدون inset
+pub fn top_inset() -> f32 {
+    f32::from_bits(INSET_TOP.load(Ordering::Relaxed))
+}
+
+/// inset پایین پنجره (پیکسل؛ صفحه‌کلید + ناوبری) — ۰ = بدون inset
 pub fn inset() -> f32 {
-    f32::from_bits(INSET.load(Ordering::Relaxed))
+    f32::from_bits(INSET_BOTTOM.load(Ordering::Relaxed))
 }
 
 /// آیا صفحه‌کلید روشن است؟

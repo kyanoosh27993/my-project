@@ -114,18 +114,41 @@ pub fn page_header(
     // گوشی: عنوان/زیرعنوان تمام‌عرض، دکمه‌ها در ردیف بعدی (بدون سرریز)
     let stack = phone || (title_w.max(sub_w.min(avail * 0.9)) + 160.0) > avail;
     if stack {
-        let hh = t.touch.max(h1 + h2 + 4.0);
-        let bw = avail.min(title_w.max(sub_w).max(avail));
         let sub2 = if sub_w > avail {
             truncate_to(&ctx, subtitle, crate::app::font(t.type_.small), avail)
         } else {
             subtitle.to_string()
         };
-        w::block(ui, egui::vec2(bw, hh), |ui| {
-            w::h1(ui, title);
-            w::label_weak(ui, &sub2);
-        });
-        w::row(ui, t.touch, |ui| actions(app, ui));
+        if t.mobile {
+            // گوشی: عنوان صفحه در نوار کروم هست؛ اینجا فقط زیرعنوان (بدون تکرار h1)
+            w::block(ui, egui::vec2(avail, h2 + 6.0), |ui| {
+                w::label_weak(ui, &sub2);
+            });
+        } else {
+            let hh = t.touch.max(h1 + h2 + 4.0);
+            let bw = avail.min(title_w.max(sub_w).max(avail));
+            w::block(ui, egui::vec2(bw, hh), |ui| {
+                w::h1(ui, title);
+                w::label_weak(ui, &sub2);
+            });
+        }
+        // ردیف اکشن‌ها — فقط اگر چیزی کشیده شود جا می‌گیرد (روی گوشیِ خالی، CTA در کارت شروع است)
+        let avail2 = ui.available_width();
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(avail2, 0.0), egui::Sense::hover());
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(egui::Rect::from_min_size(
+                    rect.min,
+                    egui::vec2(avail2, t.touch),
+                ))
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        actions(app, &mut child);
+        let used = child.min_rect().height() > 0.5 || child.min_rect().width() > 0.5;
+        drop(child);
+        if used {
+            let _ = ui.allocate_exact_size(egui::vec2(avail2, t.touch), egui::Sense::hover());
+        }
         return;
     }
     let h = t.touch.max(h1 + h2 + 8.0) + 8.0;

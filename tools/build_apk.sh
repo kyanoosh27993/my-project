@@ -49,8 +49,16 @@ log "javac MghbActivity …"
 WORK="$(mktemp -d -t mghb-apk-XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
 JC="$WORK/classes"; mkdir -p "$JC"
-"$JAVAC" --release 8 -cp "$PLATFORM_JAR" -d "$JC" \
-  "$GUI/android/ir/kyanoosh/mghb/MghbActivity.java" 2>&1 | grep -v "obsolete" || true
+# خطای javac باید واضح باشد (d8 فقط «NoSuchFileException … *.class» می‌گوید)
+JAVAC_OUT="$WORK/javac.log"
+"$JAVAC" --release 8 -Xlint:-options -cp "$PLATFORM_JAR" -d "$JC" \
+  "$GUI/android/ir/kyanoosh/mghb/MghbActivity.java" >"$JAVAC_OUT" 2>&1
+JAVAC_RC=$?
+if [ "$JAVAC_RC" -ne 0 ] || ! ls "$JC"/ir/kyanoosh/mghb/*.class >/dev/null 2>&1; then
+  echo "::error::javac ناموفق (exit $JAVAC_RC):" >&2
+  cat "$JAVAC_OUT" >&2
+  die "javac ناموفق — خروجی بالا"
+fi
 # --- ۲) d8 -------------------------------------------------------------------
 log "d8 → classes.dex …"
 DEX="$WORK/dex"; mkdir -p "$DEX"

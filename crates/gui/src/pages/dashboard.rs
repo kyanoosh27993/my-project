@@ -18,6 +18,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, bp: Breakpoint, t: crate::theme::T
         "خانه",
         "نمای کلی پروژه: چند درصد تطبیق شد، چه چیزی باز ماند، چقدر پول بی‌مبناست",
         |app, ui| {
+            // گوشیِ خالی: CTA فقط در کارت شروع (تکرار نمی‌شود)
+            if app.project.scanned.is_empty() && bp == Breakpoint::Phone {
+                return;
+            }
             if w::button(ui, "افزودن فایل بانک", Some(Icon::Plus), w::Btn::Primary).clicked()
             {
                 crate::pages::review::pick_and_scan(app, mghb_core::scan::SourceKind::Bank, &ctx);
@@ -513,57 +517,104 @@ fn next_step_card(
 fn flow_card(app: &mut App, ui: &mut egui::Ui, bp: Breakpoint, t: crate::theme::Tokens) {
     let ctx = ui.ctx().clone();
     let width = ui.available_width().min(760.0);
+    // گوشی/باریک: فهرست عمودی مراحل (۴ ستونِ ۹۰pt زیر هم می‌رفت — اسکرین‌شات امولاتور)
+    let vertical = bp == Breakpoint::Phone || width < 560.0;
     let mut bank = false;
     let mut ledger = false;
     let mut demo = false;
+    let steps = [
+        (
+            "ورود",
+            Icon::Import,
+            "گردش حساب بانک (CSV/Excel/PDF) و دفتر روزنامه",
+        ),
+        (
+            "بازبینی",
+            Icon::Review,
+            "موارد ناشناخته رنگی؛ اصلاح درجا با جمع زنده",
+        ),
+        ("مغایرت‌گیری", Icon::Results, "تطبیق هوشمند با شواهد"),
+        ("خروجی", Icon::Export, "Excel، PDF، HTML، CSV"),
+    ];
     w::card(
         ui,
         width,
-        300.0,
+        if vertical { 0.0 } else { 300.0 },
         Some("شروع: چهار قدم تا گزارش مغایرت‌گیری"),
-        Some("همه‌چیز آفلاین و روی دستگاه شما"),
+        Some(if vertical {
+            ""
+        } else {
+            "همه‌چیز آفلاین و روی دستگاه شما"
+        }),
         |ui| {
-            let steps = [
-                (
-                    "ورود",
-                    Icon::Import,
-                    "گردش حساب بانک (CSV/Excel/PDF) و دفتر روزنامه",
-                ),
-                (
-                    "بازبینی",
-                    Icon::Review,
-                    "موارد ناشناخته رنگی؛ اصلاح درجا با جمع زنده",
-                ),
-                ("مغایرت‌گیری", Icon::Results, "تطبیق هوشمند با شواهد"),
-                ("خروجی", Icon::Export, "Excel، PDF، HTML، CSV"),
-            ];
-            let n = steps.len() as f32;
-            let cw = (ui.available_width() - (n - 1.0) * 8.0) / n;
-            w::row(ui, 96.0, |ui| {
-                for (title, icon, desc) in steps {
-                    let r = w::block(ui, egui::vec2(cw, 96.0), |ui| {
+            if vertical {
+                // هر مرحله یک ردیف: کاشی آیکن ۴۴ در راست، عنوان + توضیح در چپ آن
+                let inner = ui.available_width();
+                let text_w = (inner - 44.0 - 10.0).max(80.0);
+                let fid_desc = crate::app::font(t.type_.caption);
+                let fid_title = crate::app::font_bold(t.type_.body);
+                for (i, (title, icon, desc)) in steps.iter().enumerate() {
+                    let n = crate::rtl::wrap(ui.ctx(), desc, fid_desc.clone(), t.text3, text_w)
+                        .len()
+                        .max(1);
+                    let row_h = crate::rtl::ctx_row_height(ui.ctx(), &fid_desc) * n as f32
+                        + crate::rtl::ctx_row_height(ui.ctx(), &fid_title)
+                        + 14.0;
+                    w::row(ui, row_h, |ui| {
                         let (rect, _) =
-                            ui.allocate_exact_size(egui::vec2(cw, 60.0), egui::Sense::hover());
+                            ui.allocate_exact_size(egui::vec2(44.0, 44.0), egui::Sense::hover());
                         ui.painter().rect_filled(
                             rect,
                             t.r_card(),
                             theme::with_alpha(t.accent, 0.08),
                         );
                         Icon::paint(
-                            icon,
+                            *icon,
                             ui.painter(),
-                            egui::Rect::from_center_size(rect.center(), egui::vec2(28.0, 28.0)),
+                            egui::Rect::from_center_size(rect.center(), egui::vec2(24.0, 24.0)),
                             t.accent,
                             1.75,
                         );
-                        w::label_b(ui, title, t.type_.body, t.text1);
-                        w::label_wrap(ui, desc, t.type_.caption, t.text3);
+                        ui.add_space(10.0);
+                        w::block(ui, egui::vec2(text_w, row_h), |ui| {
+                            w::label_b(ui, title, t.type_.body, t.text1);
+                            w::label_wrap(ui, desc, t.type_.caption, t.text3);
+                        });
                     });
-                    let _ = r;
-                    ui.add_space(8.0);
+                    if i + 1 < steps.len() {
+                        ui.add_space(6.0);
+                    }
                 }
-            });
-            ui.add_space(8.0);
+                ui.add_space(10.0);
+            } else {
+                let n = steps.len() as f32;
+                let cw = (ui.available_width() - (n - 1.0) * 8.0) / n;
+                w::row(ui, 96.0, |ui| {
+                    for (title, icon, desc) in steps {
+                        let r = w::block(ui, egui::vec2(cw, 96.0), |ui| {
+                            let (rect, _) =
+                                ui.allocate_exact_size(egui::vec2(cw, 60.0), egui::Sense::hover());
+                            ui.painter().rect_filled(
+                                rect,
+                                t.r_card(),
+                                theme::with_alpha(t.accent, 0.08),
+                            );
+                            Icon::paint(
+                                icon,
+                                ui.painter(),
+                                egui::Rect::from_center_size(rect.center(), egui::vec2(28.0, 28.0)),
+                                t.accent,
+                                1.75,
+                            );
+                            w::label_b(ui, title, t.type_.body, t.text1);
+                            w::label_wrap(ui, desc, t.type_.caption, t.text3);
+                        });
+                        let _ = r;
+                        ui.add_space(8.0);
+                    }
+                });
+                ui.add_space(8.0);
+            }
             w::row(ui, t.touch, |ui| {
                 if w::button(ui, "افزودن فایل بانک", Some(Icon::Plus), w::Btn::Primary).clicked()
                 {

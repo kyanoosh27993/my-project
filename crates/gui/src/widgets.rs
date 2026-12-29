@@ -465,6 +465,11 @@ pub fn tip(resp: &Response, text: &str) {
     if text.is_empty() || std::env::var_os("MGHB_NO_TOOLTIPS").is_some() {
         return;
     }
+    // اندروید: اشاره‌گرِ لمسی hover ندارد؛ Tooltip فقط با اولین اشاره‌گرِ مجازی/ماوس
+    // (0,0) باز می‌ماند و روی گوشی دو جعبهٔ تیره در گوشه می‌کشید (امولاتور API 34).
+    if cfg!(target_os = "android") {
+        return;
+    }
     let ctx = resp.ctx.clone();
     let t = tokens(&ctx);
     // عرض ثابت = عرض متن + حاشیه (وگرنه Tooltip متن را در ستون باریک می‌شکند)

@@ -489,14 +489,17 @@ pub extern "system" fn native_delete_surrounding<'local>(
     ime::delete_surrounding(before, after);
 }
 
-/// ارتفاع صفحه‌کلید (پیکسل) — برای جابه‌جایی محتوا
+/// insetهای پنجره (پیکسل): بالا = نوار وضعیت، پایین = صفحه‌کلید/ناوبری — برای جابه‌جایی محتوا
 #[jni::jni_mangle("ir.kyanoosh.mghb.MghbActivity")]
-pub extern "system" fn native_ime_inset<'local>(
+pub extern "system" fn native_insets<'local>(
     _env: jni::EnvUnowned<'local>,
     _class: JObject<'local>,
+    top: i32,
     bottom: i32,
 ) {
-    ime::set_inset(bottom as f32);
+    ime::set_insets(top.max(0) as f32, bottom.max(0) as f32);
+    // بیدارکردن حلقهٔ رندر تا فریم با inset تازه کشیده شود (بدون رویداد ورودی، فریم تازه نمی‌آید)
+    send(JobMsg::Wake);
 }
 
 /// نمایش صفحه‌کلید (وقتی کاربر روی فیلد متن می‌زند)

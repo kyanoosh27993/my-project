@@ -187,6 +187,9 @@ pub enum JobMsg {
         path: PathBuf,
         result: Result<Option<Project>, String>,
     },
+    /// فقط بیدارکردن حلقهٔ رندر (اندروید: تغییر inset پنجره از رشتهٔ UI جاوا)
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Wake,
 }
 
 pub struct Jobs {
@@ -462,6 +465,10 @@ impl App {
     /// دریافت نتایج کارها (هر فریم)
     pub fn poll_jobs(&mut self, ctx: &egui::Context) {
         while let Ok(msg) = self.jobs.rx.try_recv() {
+            if matches!(msg, JobMsg::Wake) {
+                ctx.request_repaint();
+                continue;
+            }
             self.jobs.pending.pop();
             match msg {
                 JobMsg::Scanned { kind, name, result } => match result {
@@ -537,6 +544,7 @@ impl App {
                     ),
                     Err(e) => self.push_toast(format!("خطای فایل پروژه: {e}"), ToastKind::Error),
                 },
+                JobMsg::Wake => {}
             }
         }
         if !self.jobs.pending.is_empty() {
@@ -971,9 +979,11 @@ impl eframe::App for App {
                     }
                 }
             }
-            // ارتفاع صفحه‌کلید → جابه‌جایی مستطیل محتوا
-            let inset = ime::inset();
-            if inset > 0.0 {
+            // insetهای پنجره (پیکسل): بالا = نوار وضعیت، پایین = صفحه‌کلید/ناوبری →
+            // مستطیل محتوای برنامه کوچک می‌شود تا کروم زیر نوار سیستم نرود
+            let top_px = ime::top_inset();
+            let bottom_px = ime::inset();
+            if top_px > 0.0 || bottom_px > 0.0 {
                 let ppp = raw
                     .viewports
                     .get(&egui::ViewportId::ROOT)
@@ -981,12 +991,14 @@ impl eframe::App for App {
                     .unwrap_or(1.0)
                     .max(0.5);
                 // پیکسل فیزیکی → نقطهٔ منطقی
-                let px = (inset / ppp).round();
+                let top = (top_px / ppp).round();
+                let bottom = (bottom_px / ppp).round();
                 if let Some(vp) = raw.viewports.get_mut(&egui::ViewportId::ROOT) {
                     if let Some(r) = vp.outer_rect {
                         if r.is_finite() {
                             let mut r2 = r;
-                            r2.max.y = (r2.max.y - px).max(r2.min.y + 200.0);
+                            r2.min.y = (r2.min.y + top).min(r2.max.y - 200.0);
+                            r2.max.y = (r2.max.y - bottom).max(r2.min.y + 200.0);
                             vp.outer_rect = Some(r2);
                         }
                     }
@@ -994,7 +1006,8 @@ impl eframe::App for App {
                 // مستطیل صفحه‌ای که egui می‌بیند هم کوچک شود
                 if let Some(mut r) = raw.screen_rect {
                     if r.is_finite() {
-                        r.max.y = (r.max.y - px).max(r.min.y + 200.0);
+                        r.min.y = (r.min.y + top).min(r.max.y - 200.0);
+                        r.max.y = (r.max.y - bottom).max(r.min.y + 200.0);
                         raw.screen_rect = Some(r);
                     }
                 }

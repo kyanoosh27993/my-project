@@ -25,7 +25,8 @@ public class MghbActivity extends android.app.NativeActivity {
     public static final int REQ_CREATE = 7102;
 
     private EditText imeView;
-    private int imeInset = 0;
+    private int topInset = 0;
+    private int bottomInset = 0;
     private ViewTreeObserver.OnGlobalLayoutListener layoutListener;
 
     // NativeActivity کتابخانه را با dlopen مستقیم (loadNativeCode) بار می‌کند و آن را در
@@ -45,7 +46,8 @@ public class MghbActivity extends android.app.NativeActivity {
     public static native void nativeOnResult(int req, int res, String uri);
     public static native void nativeCommitText(String text);
     public static native void nativeDeleteSurrounding(int before, int after);
-    public static native void nativeImeInset(int bottom);
+    /** insetهای پنجره (پیکسل): بالا = نوار وضعیت/بریدگی صفحه، پایین = صفحه‌کلید/ناوبری */
+    public static native void nativeInsets(int top, int bottom);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -171,28 +173,39 @@ public class MghbActivity extends android.app.NativeActivity {
         });
     }
 
-    /** ارتفاع صفحه‌کلید (پیکسل) — برای جابه‌جایی برگه‌های پایین */
-    public int imeBottomInset() {
-        return imeInset;
-    }
-
-    // ----- ارتفاع IME: از تفاوت ارتفاع قابل مشاهدهٔ root -----
+    // ----- insetهای پنجره (edge-to-edge): نوار وضعیت در بالا، صفحه‌کلید/ناوبری در پایین -----
+    // پنجرهٔ NativeActivity زیر نوار وضعیت کشیده می‌شود (روی گوشی‌های با بریدگی/اندروید ۱۵ اجباری است)؛
+    // بدون این insetها، نوار کرومِ برنامه زیر ساعت و آیکن‌های سیستم می‌رود.
+    // insetها نسبت به خود پنجره محاسبه می‌شوند (نه مختصات نمایشگر).
     private void installInsetListener() {
         final View root = getWindow().getDecorView().getRootView();
         final Rect r = new Rect();
+        final int[] loc = new int[2];
         layoutListener = () -> {
             root.getWindowVisibleDisplayFrame(r);
-            int inset = Math.max(0, root.getHeight() - r.bottom);
-            if (inset > root.getHeight() / 3) inset = 0; // نوار ناوبری/وضعیت را IME حساب نمی‌کنیم
-            if (inset != imeInset) {
-                imeInset = inset;
+            root.getLocationOnScreen(loc);
+            int top = r.top - loc[1];
+            int bottom = root.getHeight() + loc[1] - r.bottom;
+            if (top < 0) top = 0;
+            if (bottom < 0) bottom = 0;
+            // صفحه‌کلیدِ باز: بخشی که خیلی بلندتر از نوار ناوبری است را IME حساب نمی‌کنیم
+            // فقط وقتی کل ارتفاع را می‌بلعد (گفت‌وگو/چرخش موقت) → صفر
+            if (bottom > root.getHeight() * 3 / 4) bottom = 0;
+            if (top != topInset || bottom != bottomInset) {
+                topInset = top;
+                bottomInset = bottom;
                 try {
-                    nativeImeInset(inset);
+                    nativeInsets(top, bottom);
                 } catch (UnsatisfiedLinkError ignored) {
                 }
             }
         };
         root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+    }
+
+    /** ارتفاع صفحه‌کلید + ناوبری (پیکسل) — برای jاوا‌های دیگر (استفادهٔ داخلی) */
+    public int imeBottomInset() {
+        return bottomInset;
     }
 
     @Override
