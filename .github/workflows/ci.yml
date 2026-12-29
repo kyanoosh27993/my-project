@@ -72,6 +72,23 @@ jobs:
           name: windows-screenshot
           path: ci-shot.png
           if-no-files-found: error
+      - name: "بستهٔ EXE (همان باینری اسموک‌شده) + SHA256"
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          New-Item -ItemType Directory -Force bundle | Out-Null
+          Copy-Item target\release\mghb-gui.exe, target\release\mghb-cli.exe bundle\
+          Copy-Item README.md, CHANGELOG.md bundle\
+          Compress-Archive -Path bundle/* -DestinationPath "mghb-gui-windows-x64-v$v.zip"
+          (Get-FileHash "mghb-gui-windows-x64-v$v.zip" -Algorithm SHA256).Hash + "  mghb-gui-windows-x64-v$v.zip" | Out-File -Encoding ascii SHA256SUMS-windows.txt
+          Get-Item "mghb-gui-windows-x64-v$v.zip" | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: |
+            mghb-gui-windows-x64-*.zip
+            SHA256SUMS-windows.txt
+          if-no-files-found: error
 
   android-emulator:
     runs-on: ubuntu-latest
