@@ -75,6 +75,16 @@ impl Page {
             Page::Settings => "تنظیمات",
         }
     }
+    /// برچسب کوتاه برای نوار ناوبری گوشی (ستون‌های ۸۰pt؛ برچسب کامل روی هم می‌افت)
+    pub fn short_label_fa(self) -> &'static str {
+        match self {
+            Page::Dashboard => "خانه",
+            Page::Review => "اسکن‌شده‌ها",
+            Page::Results => "مغایرت‌ها",
+            Page::Exports => "خروجی",
+            Page::Settings => "تنظیمات",
+        }
+    }
     pub fn icon(self) -> crate::icons::Icon {
         use crate::icons::Icon;
         match self {

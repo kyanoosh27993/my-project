@@ -163,6 +163,10 @@ fn chrome(app: &mut App, ui: &mut Ui, bp: Breakpoint, t: Tokens) {
     let ctx = ui.ctx().clone();
     let h = chrome_height(bp);
     w::row(ui, h, |ui| {
+        // گوشی/تبلت (inset صفر): حاشیهٔ راست برای نشان برنامه (به لبهٔ صفحه نمی‌چسبد)
+        if bp != Breakpoint::Desktop {
+            ui.add_space(6.0);
+        }
         // نشان برنامه
         let (mark, _) =
             ui.allocate_exact_size(egui::vec2(h - 16.0, h - 16.0), egui::Sense::hover());
@@ -561,9 +565,17 @@ fn bottom_bar(app: &mut App, ui: &mut Ui, bp: Breakpoint, t: Tokens) {
                 let sel = app.page == page;
                 let (r, resp) =
                     ui.allocate_exact_size(egui::vec2(item_w, h - 4.0), egui::Sense::click());
+                // برچسب کامل اگر از ستون بلندتر است → برچسب کوتاه (روی هم نمی‌افت)
+                let fid = crate::app::font(t.type_.caption);
+                let full_w = rtl::measure(&ui.ctx().clone(), page.label_fa(), fid.clone()).x;
+                let label = if full_w > item_w - 6.0 {
+                    page.short_label_fa()
+                } else {
+                    page.label_fa()
+                };
                 let line = rtl::layout_line(
                     &ui.ctx().clone(),
-                    page.label_fa(),
+                    label,
                     crate::app::font(t.type_.caption),
                     if sel { t.accent } else { t.text2 },
                 );
