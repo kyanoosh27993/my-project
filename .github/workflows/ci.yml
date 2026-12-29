@@ -77,7 +77,8 @@ jobs:
         run: |
           $v = (Get-Content VERSION -Raw).Trim()
           New-Item -ItemType Directory -Force bundle | Out-Null
-          Copy-Item target\release\mghb-gui.exe, target\release\mghb-cli.exe bundle\
+          Copy-Item target\release\mghb-gui.exe bundle\
+          Copy-Item target\release\mghb.exe bundle\mghb-cli.exe
           Copy-Item README.md, CHANGELOG.md bundle\
           Compress-Archive -Path bundle/* -DestinationPath "mghb-gui-windows-x64-v$v.zip"
           (Get-FileHash "mghb-gui-windows-x64-v$v.zip" -Algorithm SHA256).Hash + "  mghb-gui-windows-x64-v$v.zip" | Out-File -Encoding ascii SHA256SUMS-windows.txt
