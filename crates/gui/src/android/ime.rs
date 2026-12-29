@@ -15,6 +15,8 @@ pub enum ImeEvent {
     Delete { before: i32, after: i32 },
     /// Enter
     Enter,
+    /// کلید بازگشت (fallback جاوا: `onBackPressed`)
+    Back,
 }
 
 static EVENTS: Mutex<Vec<ImeEvent>> = Mutex::new(Vec::new());
@@ -35,6 +37,13 @@ pub fn commit_text(text: String) {
     }
     if let Ok(mut q) = EVENTS.lock() {
         q.append(&mut ev);
+    }
+}
+
+/// از جاوا: Back به مسیر جاوا opened (onBackPressed) → همان منطق ناوبری Rust
+pub fn back_pressed() {
+    if let Ok(mut q) = EVENTS.lock() {
+        q.push(ImeEvent::Back);
     }
 }
 

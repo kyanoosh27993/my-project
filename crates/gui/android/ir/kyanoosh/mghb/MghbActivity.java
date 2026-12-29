@@ -50,12 +50,24 @@ public class MghbActivity extends android.app.NativeActivity {
     public static native void nativeInsets(int top, int bottom);
     /** اکتیویتی در حال destroy است → حلقهٔ رندر باید تمیز تمام شود (وگرنه ANR) */
     public static native void nativeDestroyed();
+    /** اگر فریم‌ورک Back را از مسیر جاوا داد (fallback) → همان منطق ناوبری Rust */
+    public static native void nativeBackPressed();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         createImeView();
         installInsetListener();
+    }
+
+    // ----- Back از مسیر جاوا (معمولاً کلیدها به صف ورودی NativeActivity می‌روند؛ این fallback است) -----
+    @Override
+    public void onBackPressed() {
+        try {
+            nativeBackPressed();
+        } catch (UnsatisfiedLinkError e) {
+            super.onBackPressed();
+        }
     }
 
     // ----- SAF: نتیجهٔ انتخاب/ایجاد سند -----
@@ -135,8 +147,12 @@ public class MghbActivity extends android.app.NativeActivity {
                 };
             }
         };
-        imeView.setFocusableInTouchMode(true);
-        imeView.setFocusable(true);
+        // مهم: تا وقتی صفحه‌کلید را نمی‌خواهیم، EditText نباید فوکوس‌پذیر باشد.
+        // وقتی تنها view فوکوس‌پذیرِ پنجره است، اندروید از ابتدا فوکوس را به آن می‌دهد و
+        // رویدادهای کلید (از جمله Back) به مسیر IME می‌روند نه به صف ورودی NativeActivity
+        // → رویداد هیچ‌وقت finish نمی‌شود → ANR (آزمون امولاتور). فوکوس فقط در showKeyboard.
+        imeView.setFocusableInTouchMode(false);
+        imeView.setFocusable(false);
         imeView.setVisibility(View.VISIBLE);
         imeView.setAlpha(0.01f);
         imeView.setWidth(1);
@@ -156,9 +172,12 @@ public class MghbActivity extends android.app.NativeActivity {
     public void showKeyboard() {
         runOnUiThread(() -> {
             if (imeView == null) return;
+            imeView.setFocusableInTouchMode(true);
+            imeView.setFocusable(true);
             imeView.requestFocus();
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null) {
+                imm.restartInput(imeView);
                 imm.showSoftInput(imeView, InputMethodManager.SHOW_IMPLICIT);
             }
         });
@@ -172,6 +191,10 @@ public class MghbActivity extends android.app.NativeActivity {
             if (imm != null) {
                 imm.hideSoftInputFromWindow(imeView.getWindowToken(), 0);
             }
+            // فوکوس آزاد و غیرفوکوس‌پذیر → کلیدها دوباره به صف ورودی NativeActivity می‌روند
+            imeView.clearFocus();
+            imeView.setFocusable(false);
+            imeView.setFocusableInTouchMode(false);
         });
     }
 

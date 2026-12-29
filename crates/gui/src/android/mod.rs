@@ -522,6 +522,16 @@ pub extern "system" fn native_destroyed<'local>(
     send(JobMsg::Wake);
 }
 
+/// Back از مسیر جاوا (fallback) → منطق ناوبری Rust
+#[jni::jni_mangle("ir.kyanoosh.mghb.MghbActivity")]
+pub extern "system" fn native_back_pressed<'local>(
+    _env: jni::EnvUnowned<'local>,
+    _class: JObject<'local>,
+) {
+    ime::back_pressed();
+    send(JobMsg::Wake);
+}
+
 /// نمایش صفحه‌کلید (وقتی کاربر روی فیلد متن می‌زند)
 pub fn show_keyboard() {
     on_java_main(|env| {

@@ -925,6 +925,7 @@ impl App {
             return;
         }
         self.back_requested = false;
+        crate::crash::push("Back → ناوبری داخل برنامه");
         if self.show_about {
             self.show_about = false;
             return;
@@ -962,6 +963,9 @@ impl eframe::App for App {
             for ev in ime::take() {
                 repaint = true;
                 match ev {
+                    ime::ImeEvent::Back => {
+                        self.back_requested = true;
+                    }
                     ime::ImeEvent::Text(t) => raw.events.push(egui::Event::Text(t)),
                     ime::ImeEvent::Enter => raw.events.push(egui::Event::Key {
                         key: egui::Key::Enter,
