@@ -462,24 +462,32 @@ pub fn icon_button_kind(ui: &mut Ui, icon: Icon, kind: Btn, tooltip: &str) -> Re
 
 /// راهنمای شناور RTL
 pub fn tip(resp: &Response, text: &str) {
+    tip_ir(resp, text);
+}
+
+/// مثل `tip` ولی مستطیل Tooltip را برمی‌گرداند (برای آزمون اندازه)
+pub fn tip_ir(resp: &Response, text: &str) -> Option<egui::InnerResponse<()>> {
     if text.is_empty() || std::env::var_os("MGHB_NO_TOOLTIPS").is_some() {
-        return;
+        return None;
     }
     // اندروید: اشاره‌گرِ لمسی hover ندارد؛ Tooltip فقط با اولین اشاره‌گرِ مجازی/ماوس
     // (0,0) باز می‌ماند و روی گوشی دو جعبهٔ تیره در گوشه می‌کشید (امولاتور API 34).
     if cfg!(target_os = "android") {
-        return;
+        return None;
     }
     let ctx = resp.ctx.clone();
     let t = tokens(&ctx);
     // عرض ثابت = عرض متن + حاشیه (وگرنه Tooltip متن را در ستون باریک می‌شکند)
     let w = text_w(&ctx, text, t.type_.small, false) + 24.0;
+    // layout باید عمودی (top_down) باشد: ردیف افقی با Align::Center در Area ارتفاع Tooltip را
+    // به کل فضای موجود باز می‌کند (۱۵۰pt جعبهٔ بلند — اسکرین‌شات ویندوز)؛ متن RTL خودمان
+    // رسم می‌شود و به جهت layout وابسته نیست.
     egui::Tooltip::for_widget(resp)
         .width(w)
-        .layout(egui::Layout::right_to_left(egui::Align::Center))
+        .layout(egui::Layout::top_down(egui::Align::Min))
         .show(|ui| {
             label_s(ui, text, t.type_.small, t.text1);
-        });
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -1456,4 +1464,52 @@ pub fn file_row(ui: &mut Ui, height: f32, row: &FileRow<'_>) -> Response {
         }
     }
     resp
+}
+
+#[cfg(test)]
+mod tooltip_tests {
+    use super::*;
+
+    /// Tooltip باید جمع‌وجور باشد: ارتفاعِ فریم ≈ یک خط متن + حاشیه (نه یک جعبهٔ بلند).
+    /// ردیف افقیِ Align::Center در Area ارتفاع را به کل فضای موجود باز می‌کرد (۱۵۰pt).
+    #[test]
+    fn tooltip_is_compact_across_passes() {
+        let ctx = egui::Context::default();
+        // everything_is_visible → Tooltip بدون تأخیر و بدون اشاره‌گر باز می‌شود
+        ctx.memory_mut(|m| m.set_everything_is_visible(true));
+        let mut last: Option<egui::Rect> = None;
+        for _ in 0..4 {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::pos2(0.0, 0.0),
+                    egui::vec2(400.0, 300.0),
+                )),
+                ..Default::default()
+            };
+            ctx.run_ui(raw, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let (_r, resp) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), Sense::click());
+                    if let Some(ir) = tip_ir(&resp, "دربارهٔ برنامه") {
+                        last = Some(ir.response.rect);
+                    }
+                });
+            })
+            .textures_delta
+            .clear();
+        }
+        let r = last.expect("Tooltip باید با everything_is_visible باز شود");
+        let t = tokens(&ctx);
+        let line_h = crate::rtl::ctx_row_height(&ctx, &crate::app::font(t.type_.small));
+        eprintln!(
+            "tooltip rect: {r:?} size={}x{} line_h={line_h}",
+            r.width(),
+            r.height()
+        );
+        assert!(
+            r.height() < line_h * 2.5,
+            "Tooltip بلند است: {:?}",
+            r.size()
+        );
+        assert!(r.width() < 200.0, "Tooltip پهن است: {:?}", r.size());
+    }
 }
